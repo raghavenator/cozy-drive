@@ -2,23 +2,27 @@ import { NoToneMapping, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'thre
 import { AudioSystem } from './audio/AudioSystem';
 import { CameraRig } from './camera/CameraRig';
 import { type Quality, qualityPresets } from './config/quality';
+import { dayNightConfig } from './config/dayNight';
 import { FixedStep } from './core/FixedStep';
 import { Input } from './core/Input';
-import { wrapAngle } from './core/math';
+import { damp, wrapAngle } from './core/math';
 import { saveSettings, settings } from './core/settings';
 import { DebugPanel } from './debug/DebugPanel';
+import { Atmosphere } from './effects/Atmosphere';
 import { PostFx } from './effects/PostFx';
-import { Snowfall } from './effects/Snowfall';
 import { TyreSpray } from './effects/TyreSpray';
 import { TyreTracks } from './effects/TyreTracks';
 import { environments } from './environments';
 import type { EnvironmentConfig } from './environments/types';
+import { LightState, resolveLight } from './sky/DayNight';
 import { Sky } from './sky/Sky';
 import { ArrivalCard, type NextDrive } from './ui/ArrivalCard';
 import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
+import { TitleScreen } from './ui/TitleScreen';
 import { vehicles } from './vehicle';
 import { DriveInput, type DriveKeys } from './vehicle/DriveInput';
+import type { VehicleConfig } from './vehicle/types';
 import { VehicleModel } from './vehicle/VehicleModel';
 import { VehiclePhysics } from './vehicle/VehiclePhysics';
 import type { Solid } from './world/Foliage';
@@ -31,24 +35,30 @@ const ARRIVE_RADIUS = 16;
 /** After choosing to keep exploring, drive this far away to arrive again. */
 const REARM_RADIUS = 90;
 
-/** driving: heading to B. arrived: cinematic. exploring: been to B, free roaming. */
-type Journey = 'driving' | 'arrived' | 'exploring';
+const PARKED: DriveKeys = { pedal: 0, steer: 0, handbrake: 1 };
+
+/** title: choosing. driving: heading to B. arrived: cinematic. exploring: been to B, free roaming. */
+type Journey = 'title' | 'driving' | 'arrived' | 'exploring';
 
 /** Wires the modules together and runs the frame loop. */
 export class Game {
   readonly physics: VehiclePhysics;
   world: World;
-  journey: Journey = 'driving';
-  private env = environments[0];
+  journey: Journey = 'title';
+  private env = environments.find((e) => e.id === settings.environment) ?? environments[0];
+  private vehicle = vehicles.find((v) => v.id === settings.vehicle) ?? vehicles[0];
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private sky: Sky;
-  private snowfall: Snowfall | null = null;
+  private atmosphere: Atmosphere;
+  private readonly light = new LightState();
+  private rain = 0;
+  private wasDark = false;
   private readonly spray = new TyreSpray();
   private readonly tracks = new TyreTracks();
   private readonly post: PostFx;
   private readonly rig: CameraRig;
-  private readonly model: VehicleModel;
+  private model: VehicleModel;
   private readonly input = new Input();
   private readonly drive = new DriveInput();
   private readonly clock = new FixedStep();
@@ -56,11 +66,14 @@ export class Game {
   private readonly hud: Hud;
   private readonly card: ArrivalCard;
   private readonly menu: PauseMenu;
+  private readonly title: TitleScreen;
   private debug: DebugPanel;
   private readonly view = new Vector3();
   private headlights = false;
   private lastTime = 0;
   private time = 0;
+  /** Hour of day, used while the day/night cycle is on. Typing one in the tuning panel turns it on. */
+  private hourNow = this.env.hour;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -71,12 +84,13 @@ export class Game {
 
     this.world = new World(this.env, FIRST_SEED, this.quality.density);
     this.sky = new Sky(this.scene, this.env, this.quality);
-    this.scene.add(this.world.group, this.spray.points, this.tracks.mesh);
+    this.atmosphere = new Atmosphere(this.env, this.world.terrain, this.quality.density);
+    this.scene.add(this.atmosphere.group, this.world.group, this.spray.points, this.tracks.mesh);
 
     // Looks up the current world each time, so worlds can be swapped freely.
     const ground: Ground = { raycast: (...args) => this.world.terrain.ground.raycast(...args) };
-    this.physics = new VehiclePhysics(vehicles[0], ground);
-    this.model = new VehicleModel(vehicles[0]);
+    this.physics = new VehiclePhysics(this.vehicle, ground);
+    this.model = new VehicleModel(this.vehicle);
     this.scene.add(this.model.root);
     this.rig = new CameraRig(canvas, ground);
     this.post = new PostFx(this.renderer, this.scene, this.rig.camera, this.quality.multisampling);
@@ -88,18 +102,32 @@ export class Game {
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
     this.menu = new PauseMenu(ui, {
       environments,
+      vehicles,
       onOpenChange: (open) => this.audio.setQuiet(open || this.rig.photoMode),
       onEnvironment: (env) => this.changeEnvironment(env),
+      onVehicle: (vehicle) => this.changeVehicle(vehicle),
+      onTitle: () => this.showTitle(),
       onRestart: () => this.startDrive(),
       onSettings: () => this.applySettings(),
     });
+    this.title = new TitleScreen(ui, {
+      environments,
+      vehicles,
+      onEnvironment: (env) => this.changeEnvironment(env),
+      onVehicle: (vehicle) => this.changeVehicle(vehicle),
+      onSettings: () => {
+        saveSettings();
+        this.applySettings();
+      },
+      onDrive: () => this.leaveTitle(),
+    });
     this.debug = this.createDebugPanel();
     this.applyEnvironment();
-    this.startDrive();
+    this.showTitle();
 
     this.input.onPress('KeyR', () => this.canAct() && this.physics.resetUpright());
     this.input.onPress('KeyC', () => this.canAct() && this.rig.cycle());
-    this.input.onPress('KeyP', () => this.journey !== 'arrived' && !this.menu.open && this.togglePhotoMode());
+    this.input.onPress('KeyP', () => (this.canAct() || this.rig.photoMode) && this.togglePhotoMode());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
     this.input.onPress('Escape', () => this.pressEscape());
@@ -128,13 +156,16 @@ export class Game {
     const car = this.model.root;
     const { camera } = this.rig;
     if (!this.menu.open) this.rig.update(car, this.physics, dt);
+    this.updateLight(dt);
     this.sky.update(this.renderer, this.time, dt, camera.position, car.position);
     const { height } = this.renderer.domElement;
     const light = this.effectLight;
-    this.snowfall?.update(this.time, camera.position, this.model, height);
+    this.atmosphere.update({
+      time: this.time, camera: camera.position, car: this.model, pixelHeight: height, light: this.light, brightness: light, rain: this.rain,
+    });
     this.spray.update(this.physics, moving ? dt : 0, height, light);
     if (moving) this.tracks.update(this.physics, this.time);
-    this.audio.update(this.physics, this.drive.pedal, dt);
+    this.audio.update(this.physics, this.drive.pedal, { night: this.light.night, rain: this.rain }, dt);
     this.world.update(this.time, dt, car.position, camera.position);
     this.hud.update(this.physics.forwardSpeed, this.physics.flippedTime > 1, dt);
     this.pointCompass();
@@ -143,7 +174,7 @@ export class Game {
   }
 
   private simulate(dt: number): void {
-    this.drive.update(this.journey === 'arrived' ? this.parkingKeys() : this.playerKeys(), this.physics.forwardSpeed, dt);
+    this.drive.update(this.journey === 'title' ? PARKED : this.journey === 'arrived' ? this.parkingKeys() : this.playerKeys(), this.physics.forwardSpeed, dt);
     this.physics.step(dt, this.drive);
     // Ease off speed on arrival, whichever way the car is moving.
     if (this.journey === 'arrived') this.physics.velocity.multiplyScalar(Math.exp(-1.1 * dt));
@@ -179,7 +210,7 @@ export class Game {
     this.journey = 'arrived';
     const { goal, lookout, marker } = this.world;
     marker.active = false;
-    this.rig.setArrival(goal.clone().lerp(lookout, 0.5));
+    this.rig.setArrival(goal.clone().lerp(lookout, 0.5), this.world.arrivalView);
     this.hud.setVisible(false);
     this.menu.setVisible(false);
     this.card.show(this.env.destination);
@@ -192,7 +223,8 @@ export class Game {
       this.leaveArrival();
       this.journey = 'exploring';
       this.rig.snap(this.model.root);
-    } else if (choice === 'again') this.startDrive();
+    } else if (choice === 'title') this.showTitle();
+    else if (choice === 'again') this.startDrive();
     else this.loadWorld(Math.floor(Math.random() * 1e6));
   }
 
@@ -207,7 +239,76 @@ export class Game {
     this.world.dispose();
     this.world = new World(this.env, seed, this.quality.density);
     this.scene.add(this.world.group);
+    this.rebuildAtmosphere();
+    if (this.journey === 'title') this.showTitle();
+    else this.startDrive();
+  }
+
+  /** The car waits at A while the player picks a place and a car. */
+  private showTitle(): void {
     this.startDrive();
+    this.journey = 'title';
+    this.rig.title = true;
+    this.hud.setVisible(false);
+    this.menu.setVisible(false);
+    this.audio.setQuiet(true);
+    this.title.refresh(this.env, this.vehicle);
+    this.title.show(true);
+  }
+
+  private leaveTitle(): void {
+    if (this.journey !== 'title') return;
+    this.title.show(false);
+    this.rig.title = false;
+    this.audio.setQuiet(false);
+    this.startDrive();
+  }
+
+  private changeVehicle(vehicle: VehicleConfig): void {
+    if (vehicle === this.vehicle) return;
+    this.vehicle = vehicle;
+    settings.vehicle = vehicle.id;
+    saveSettings();
+    this.model.dispose();
+    this.model = new VehicleModel(vehicle);
+    this.model.setHeadlights(this.headlights);
+    this.scene.add(this.model.root);
+    this.physics.config = vehicle;
+    // Swap on the spot, so changing cars does not restart the drive.
+    const { x, z } = this.physics.position;
+    this.physics.placeAt(x, z, Math.atan2(this.physics.forward.x, this.physics.forward.z));
+    this.model.update(this.physics, 1, 0);
+    this.refreshDebug();
+    this.menu.refresh(this.env, vehicle);
+    this.title.refresh(this.env, vehicle);
+  }
+
+  /** Rebuild the tuning panel for the current car and place. */
+  private refreshDebug(): void {
+    const open = this.debug.isVisible;
+    this.debug.dispose();
+    this.debug = this.createDebugPanel();
+    if (open) this.debug.toggle();
+  }
+
+  private rebuildAtmosphere(): void {
+    this.atmosphere.dispose();
+    this.atmosphere = new Atmosphere(this.env, this.world.terrain, this.quality.density);
+    this.scene.add(this.atmosphere.group);
+  }
+
+  /** Move the clock and weather along and light the scene to match. */
+  private updateLight(dt: number): void {
+    if (settings.dayNight) this.hourNow = (this.hourNow + (dt * 24) / (dayNightConfig.minutes * 60)) % 24;
+    this.rain = damp(this.rain, settings.rain && this.env.canRain ? 1 : 0, 0.8, dt);
+    resolveLight(this.env, settings.dayNight ? this.hourNow : null, this.rain, this.light);
+    this.sky.light(this.light, settings.dayNight);
+    // Lamps come on at dusk and go off at dawn. H still works in between.
+    const dark = this.light.night > 0.45;
+    if (dark !== this.wasDark) {
+      this.wasDark = dark;
+      this.setHeadlights(dark);
+    }
   }
 
   /** Park the car on the trail, at A unless told otherwise, facing along it. */
@@ -241,7 +342,7 @@ export class Game {
   }
 
   private canAct(): boolean {
-    return !this.rig.photoMode && !this.menu.open && this.journey !== 'arrived';
+    return !this.rig.photoMode && !this.menu.open && this.journey !== 'arrived' && this.journey !== 'title';
   }
 
   private togglePhotoMode(): void {
@@ -255,7 +356,7 @@ export class Game {
   private toggleMute(): void {
     settings.muted = !settings.muted;
     saveSettings();
-    this.menu.refresh(this.env.id);
+    this.menu.refresh();
     this.audio.applySettings();
   }
 
@@ -264,35 +365,29 @@ export class Game {
     this.model.setHeadlights(on);
   }
 
-  private setNight(on: boolean): void {
-    if (on && this.env.nightLighting) this.sky.light(this.env.nightLighting);
-    else this.sky.light(this.env.lighting);
-    this.setHeadlights(on || this.env.headlights);
-  }
-
   private get quality(): Quality {
     return qualityPresets[settings.quality];
   }
 
   /** How bright unlit effects such as dust should be, judged from the scene's light. */
   private get effectLight(): number {
-    const { sunIntensity, ambientIntensity } = this.env.lighting;
+    const { sunIntensity, ambientIntensity } = this.light;
     return Math.min(0.12 + sunIntensity * 0.16 + ambientIntensity * 0.2, 1);
   }
 
   private pressEscape(): void {
     if (this.rig.photoMode) this.togglePhotoMode();
-    else if (this.menu.open || this.journey !== 'arrived') this.menu.setOpen(!this.menu.open);
+    else if (this.menu.open || this.canAct()) this.menu.setOpen(!this.menu.open);
   }
 
   private changeEnvironment(env: EnvironmentConfig): void {
     if (env === this.env) return;
     this.env = env;
+    settings.environment = env.id;
+    saveSettings();
+    this.hourNow = env.hour;
     this.rebuildSky();
-    const tuning = this.debug.isVisible;
-    this.debug.dispose();
-    this.debug = this.createDebugPanel();
-    if (tuning) this.debug.toggle();
+    this.refreshDebug();
     this.loadWorld(FIRST_SEED);
   }
 
@@ -304,16 +399,11 @@ export class Game {
 
   /** Everything outside the world mesh that depends on the environment. */
   private applyEnvironment(): void {
-    this.snowfall?.dispose();
-    this.snowfall = this.env.snowfall
-      ? new Snowfall(this.env.snowfall, this.env.wind, this.quality.density) : null;
-    if (this.snowfall) this.scene.add(this.snowfall.points);
     this.post.apply(this.env.grade);
     this.post.setMiniature(settings.miniature);
     this.rig.framing = this.env.framing;
     this.audio.setAmbience(this.env.ambience);
-    this.setHeadlights(this.env.headlights);
-    this.menu.refresh(this.env.id);
+    this.menu.refresh(this.env, this.vehicle);
   }
 
   private appliedQuality = settings.quality;
@@ -331,15 +421,26 @@ export class Game {
     this.world = new World(this.env, this.world.seed, this.quality.density);
     this.world.prepare(this.model.root.position);
     this.scene.add(this.world.group);
+    this.rebuildAtmosphere();
   }
 
   private createDebugPanel(): DebugPanel {
+    const game = this;
     return new DebugPanel({
       physics: this.physics,
       env: this.env,
-      setNight: (on) => this.setNight(on),
+      clock: {
+        get hour() {
+          return game.hourNow;
+        },
+        set hour(value) {
+          if (value === game.hourNow) return;
+          game.hourNow = value;
+          settings.dayNight = true;
+          game.menu.refresh();
+        },
+      },
       applyLook: () => {
-        this.sky.light(this.env.lighting);
         this.sky.aurora?.applyConfig();
         this.post.apply(this.env.grade);
       },

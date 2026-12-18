@@ -5,6 +5,7 @@ import {
 import { clamp, smoothstep } from '../core/math';
 import { seededRandom } from '../core/random';
 import { auroraLight, auroraMapGlsl } from '../sky/auroraLight';
+import { skyLight } from '../sky/skyLight';
 import type { RouteSample } from './Route';
 import type { Terrain } from './Terrain';
 
@@ -182,12 +183,15 @@ function gridIndex(quads: number): BufferAttribute {
 /** Vertex-coloured ground. The trail and lake ice are drawn per pixel, so they stay crisp on coarse chunks. */
 function groundMaterial(terrain: Terrain): MeshStandardMaterial {
   const { trail, snowy } = terrain.env;
+  const coast = terrain.seaLevel !== null;
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, map: mottledTexture() });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, auroraLight);
     shader.uniforms.uTrailColor = { value: new Color(trail.color) };
     shader.uniforms.uRutColor = { value: new Color(trail.rutColor) };
     shader.uniforms.uHalfWidth = { value: trail.halfWidth };
+    shader.uniforms.uSea = { value: terrain.seaLevel ?? 0 };
+    shader.uniforms.uTime = skyLight.uTime;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 trail;
@@ -204,6 +208,8 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
         uniform sampler2D uAuroraMap;
         uniform float uSnowGlow;
         uniform float uIceGlow;
+        uniform float uSea;
+        uniform float uTime;
         varying vec3 vTrail;
         varying vec3 vGround;
         ${auroraMapGlsl}
@@ -250,6 +256,15 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
           diffuseColor.rgb = mix(diffuseColor.rgb, ice, iceAmount);
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, dirt * (1.0 - middle));
           iceAmount *= 1.0 - dirt;
+          ${coast ? `
+          // Layered rock on the cliffs, dark where wet, with surf breaking at the foot.
+          float above = vGround.y - uSea;
+          float cliff = 1.0 - smoothstep(3.0, 7.0, above - 4.0 + 2.0 * smoothNoise(vGround.xz * 0.1));
+          float strata = 0.5 + 0.5 * sin(vGround.y * 2.3 + smoothNoise(vGround.xz * 0.15) * 5.0);
+          diffuseColor.rgb *= mix(1.0, 0.78 + 0.3 * strata, cliff);
+          diffuseColor.rgb *= mix(0.55, 1.0, smoothstep(0.3, 2.2, above));
+          float swell = 0.9 + 0.7 * sin(uTime * 0.7 + smoothNoise(vGround.xz * 0.06) * 9.0) + smoothNoise(vGround.xz * 0.8 + uTime * 0.3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.97, 0.97), 0.85 * (1.0 - smoothstep(swell - 0.5, swell + 0.1, above)));` : ''}
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, 0.16, iceAmount);`)
@@ -276,7 +291,7 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
           totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * step(0.998, glint) * near * (1.0 - iceAmount) * 0.7;` : ''}
         }`);
   };
-  material.customProgramCacheKey = () => `ground-${snowy}`;
+  material.customProgramCacheKey = () => `ground-${snowy}-${coast}`;
   return material;
 }
 

@@ -38,17 +38,17 @@ export class Stars {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uTwinkle: { value: config.twinkle }, uScale: { value: 1 } },
+      uniforms: { uTime: { value: 0 }, uTwinkle: { value: config.twinkle }, uScale: { value: 1 }, uNight: { value: 1 } },
       vertexShader: `
         attribute vec3 color;
         attribute vec2 look;
-        uniform float uTime, uTwinkle, uScale;
+        uniform float uTime, uTwinkle, uScale, uNight;
         varying vec3 vColor;
         void main() {
           float wave = sin(uTime * (0.8 + fract(look.y * 7.3) * 2.4) + look.y * 9.0);
           float light = look.x * (1.0 - uTwinkle * 0.5 * (0.5 + 0.5 * wave));
           light *= smoothstep(0.02, 0.28, position.y);
-          vColor = color * light * 1.7;
+          vColor = color * light * 1.7 * uNight;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 1900.0, 1.0);
           gl_PointSize = (1.5 + look.x * 2.6) * uScale;
         }`,
@@ -64,7 +64,9 @@ export class Stars {
     this.points.renderOrder = -1;
   }
 
-  update(time: number, pixelHeight: number): void {
+  update(time: number, pixelHeight: number, night: number): void {
+    this.points.visible = night > 0.01;
+    this.points.material.uniforms.uNight.value = night * night;
     this.points.material.uniforms.uTime.value = time;
     this.points.material.uniforms.uScale.value = Math.max(pixelHeight / 1000, 0.8);
   }

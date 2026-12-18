@@ -323,6 +323,7 @@ export class VehiclePhysics {
     w.contact.copy(this.hit.point);
     w.normal.copy(normal);
     const surface = surfaces[w.surface];
+    const { allTerrain } = this.config.tyres;
 
     const length = this.hit.distance - lift - shape.wheelRadius;
     w.hubY = anchorY - Math.max(length, -0.04);
@@ -348,7 +349,7 @@ export class VehiclePhysics {
     const across = this.pointVelocity.dot(this.wheelLeft);
 
     // Blending in the resting load keeps grip steady over bumps.
-    const gripLoad = lerp(load, share * gravity, 0.5) * surface.grip;
+    const gripLoad = lerp(load, share * gravity, 0.5) * this.surfaceGrip(w.surface);
 
     let grip = w.front ? tyres.gripFront : tyres.gripRear;
     if (!w.front) grip *= lerp(1, tyres.handbrakeGrip, handbrake);
@@ -356,7 +357,7 @@ export class VehiclePhysics {
     const side = -maxSide * Math.tanh((across * tyres.response * share) / maxSide);
 
     // Brakes fade to nothing at zero speed so stops are soft.
-    const slowing = brake + (w.front ? 0 : handbrake * tyres.handbrakeBraking * 2) + surface.drag;
+    const slowing = brake + (w.front ? 0 : handbrake * tyres.handbrakeBraking * 2) + surface.drag * (1 - allTerrain);
     const push = driveAccel * (1 - handbrake * 0.7) - clamp(along * 6, -1, 1) * slowing;
     const maxPush = Math.max(1.3 * gripLoad, 1);
     const lengthwise = clamp(push * share, -maxPush, maxPush);
@@ -377,7 +378,7 @@ export class VehiclePhysics {
     const { gravity, assists } = drivingConfig;
     const contact = this.groundedWheels / 4;
     let surfaceGrip = 0;
-    for (const w of this.wheels) surfaceGrip += surfaces[w.surface].grip / 4;
+    for (const w of this.wheels) surfaceGrip += this.surfaceGrip(w.surface) / 4;
 
     const climb = pedal * this.forward.y;
     if (climb > 0) {
@@ -442,6 +443,12 @@ export class VehiclePhysics {
   private applyForceAt(force: Vector3, arm: Vector3): void {
     this.force.add(force);
     this.torque.add(this.v2.crossVectors(arm, force));
+  }
+
+  /** Surface grip, with part of any loss made up by all-terrain tyres. */
+  private surfaceGrip(id: SurfaceId): number {
+    const { grip } = surfaces[id];
+    return grip + Math.max(1 - grip, 0) * this.config.tyres.allTerrain;
   }
 
   /** Inertia of a box the size of the car, in car axes. */

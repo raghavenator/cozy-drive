@@ -35,10 +35,35 @@ describe.each(environments)('$id', (env) => {
     let steepest = 0;
     for (let z = -200; z < env.trail.length + 200; z += 7) {
       for (let x = -300; x <= 300; x += 11) {
+        // Sea cliffs are steep on purpose, and fenced off.
+        if (t.coastDistance(x, z) > -2) continue;
         steepest = Math.max(steepest, Math.abs(t.heightAt(x + 0.5, z) - t.heightAt(x, z)) / 0.5);
       }
     }
     expect(steepest).toBeLessThan(0.95);
+  });
+
+  it.runIf(env.terrain.coast).each(SEEDS)('seed %i: the cliff edge turns cars back', (seed) => {
+    const t = new Terrain(env, seed);
+    const { side } = env.terrain.coast!;
+    for (const config of vehicles) {
+      for (const z of [40, 420, 900, 1400]) {
+        const car = new VehiclePhysics(config, t.ground);
+        const input = new DriveInput();
+        car.placeAt(t.route.xAt(z), z, (side * Math.PI) / 2);
+        let furthest = -Infinity;
+        for (let i = 0; i < 12 / DT; i++) {
+          input.update({ pedal: 1, steer: 0, handbrake: 0 }, car.forwardSpeed, DT);
+          car.step(DT, input);
+          const edge = t.edgeSolid(car.position.x, car.position.z);
+          if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+          furthest = Math.max(furthest, t.coastDistance(car.position.x, car.position.z));
+          expect(t.heightAt(car.position.x, car.position.z)).toBeGreaterThan(t.seaLevel! + 3);
+        }
+        expect(furthest).toBeGreaterThan(-12);
+        expect(furthest).toBeLessThan(0);
+      }
+    }
   });
 
   it.each(SEEDS)('seed %i: every car can follow the trail from A to B', (seed) => {

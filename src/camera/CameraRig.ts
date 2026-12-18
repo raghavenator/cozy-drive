@@ -15,7 +15,10 @@ export class CameraRig {
   /** Added to the chase camera by the environment. */
   framing = { height: 0, lookHeight: 0 };
 
-  private arrival: { center: Vector3; angle: number; ease: number } | null = null;
+  private arrival: { center: Vector3; angle: number; ease: number; scale: number } | null = null;
+  /** Slow beauty shot of the parked car behind the title screen. */
+  title = false;
+  private titleTime = 0;
   private orbit: OrbitControls | null = null;
   private yaw = 0;
   private focusY = 0;
@@ -39,15 +42,15 @@ export class CameraRig {
     return this.orbit !== null;
   }
 
-  /** Pull back into a slow orbit around a point. Pass null to return to the car. */
-  setArrival(center: Vector3 | null): void {
+  /** Pull back into a slow orbit around a point, further for bigger landmarks. Pass null to return to the car. */
+  setArrival(center: Vector3 | null, scale = 1): void {
     if (!center) {
       this.arrival = null;
       return;
     }
     const { position } = this.camera;
     this.camera.getWorldDirection(this.look).multiplyScalar(14).add(position);
-    this.arrival = { center, angle: Math.atan2(position.x - center.x, position.z - center.z), ease: 0 };
+    this.arrival = { center, angle: Math.atan2(position.x - center.x, position.z - center.z), ease: 0, scale };
   }
 
   cycle(): void {
@@ -89,6 +92,10 @@ export class CameraRig {
       this.keepAboveGround(0.3);
       return;
     }
+    if (this.title) {
+      this.placeTitle(car, dt);
+      return;
+    }
     if (this.arrival) {
       this.placeArrival(this.arrival, dt);
       return;
@@ -106,18 +113,36 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  private placeArrival(a: { center: Vector3; angle: number; ease: number }, dt: number): void {
+  private placeTitle(car: Object3D, dt: number): void {
+    const c = cameraConfig.title;
+    this.titleTime += dt;
+    this.forward.set(0, 0, 1).applyQuaternion(car.quaternion);
+    const angle = Math.atan2(this.forward.x, this.forward.z) + c.angle + Math.sin(this.titleTime * c.speed) * c.sway;
+    const { position } = this.camera;
+    const wide = this.camera.aspect > 1;
+    const distance = wide ? c.distance : c.distance * 1.5;
+    position.set(car.position.x + Math.sin(angle) * distance, car.position.y + c.height, car.position.z + Math.cos(angle) * distance);
+    this.keepAboveGround(0.8);
+    this.look.copy(car.position).y += wide ? c.lookHeight : c.lookHeight - 2.2;
+    this.camera.lookAt(this.look);
+    // Slide the car out from behind the menu: right on wide screens, up on tall ones.
+    if (wide) this.camera.rotateY(c.shift);
+    this.camera.fov = c.fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private placeArrival(a: { center: Vector3; angle: number; ease: number; scale: number }, dt: number): void {
     const c = cameraConfig.arrival;
     const { position } = this.camera;
     // Ramp the easing itself, so the move starts without a jerk.
     a.ease = damp(a.ease, c.ease, 0.8, dt);
     a.angle += c.orbitSpeed * dt;
-    position.x = damp(position.x, a.center.x + Math.sin(a.angle) * c.radius, a.ease, dt);
-    position.z = damp(position.z, a.center.z + Math.cos(a.angle) * c.radius, a.ease, dt);
-    position.y = damp(position.y, a.center.y + c.height, a.ease, dt);
+    position.x = damp(position.x, a.center.x + Math.sin(a.angle) * c.radius * a.scale, a.ease, dt);
+    position.z = damp(position.z, a.center.z + Math.cos(a.angle) * c.radius * a.scale, a.ease, dt);
+    position.y = damp(position.y, a.center.y + c.height * a.scale, a.ease, dt);
     this.keepAboveGround(2);
     this.look.x = damp(this.look.x, a.center.x, a.ease, dt);
-    this.look.y = damp(this.look.y, a.center.y + c.lookHeight, a.ease, dt);
+    this.look.y = damp(this.look.y, a.center.y + c.lookHeight * a.scale ** 2, a.ease, dt);
     this.look.z = damp(this.look.z, a.center.z, a.ease, dt);
     this.camera.lookAt(this.look);
     this.camera.fov = damp(this.camera.fov, c.fov, 1, dt);

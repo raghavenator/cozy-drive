@@ -42,6 +42,8 @@ export interface VehicleConfig {
     handbrakeGrip: number;
     /** m/s² of slowing from the handbrake. */
     handbrakeBraking: number;
+    /** 0..1, how much loose or slippery ground is ignored. 1 = every surface drives like grass. */
+    allTerrain: number;
   };
 
   steering: {
@@ -79,6 +81,12 @@ export interface VehicleConfig {
     headlight: { y: number; x: number; radius: number };
     taillight: { y: number; x: number; width: number; height: number };
     roofRack: boolean;
+    /** Spare wheel on the tail. */
+    spareWheel: boolean;
+    /** Open load bed behind the cabin, from its front to the tailgate. */
+    bed: { front: number; rear: number; floor: number; rail: number } | null;
+    /** Chunky dark wheel arch trims. */
+    archTrims: boolean;
     /** Eye position for the hood camera. */
     hoodCamera: [x: number, y: number, z: number];
   };

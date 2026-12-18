@@ -1,4 +1,4 @@
-export type NextDrive = 'newRoute' | 'again' | 'explore';
+export type NextDrive = 'newRoute' | 'again' | 'explore' | 'title';
 
 /** The gentle "You made it" message, then a choice of what to do next. */
 export class ArrivalCard {
@@ -17,6 +17,7 @@ export class ArrivalCard {
         <button data-next="newRoute">New route</button>
         <button data-next="again">Same drive again</button>
         <button data-next="explore">Keep exploring</button>
+        <button data-next="title">Somewhere else</button>
       </div>`;
     this.place = this.root.querySelector('p')!;
     this.root.addEventListener('click', (e) => {

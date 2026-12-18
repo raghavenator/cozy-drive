@@ -8,7 +8,8 @@ import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 
 export interface DebugHooks {
   physics: VehiclePhysics;
-  setNight(on: boolean): void;
+  /** Hour of day while the cycle runs. Setting it starts the cycle. */
+  clock: { hour: number };
   goHome(): void;
   nearGoal(): void;
   rebuild(): void;
@@ -80,9 +81,7 @@ export class DebugPanel {
     land.add(trail, 'length', 600, 4000, 50).name('trail length').onFinishChange(rebuild);
 
     this.addLook(hooks);
-    if (hooks.env.nightLighting) {
-      gui.add({ night: false }, 'night').name('Night').onChange((on: boolean) => hooks.setNight(on));
-    }
+    gui.add(hooks.clock, 'hour', 0, 24, 0.1).name('Time of day').listen();
     gui.add({ home: () => hooks.goHome() }, 'home').name('Back to start');
     gui.add({ goal: () => hooks.nearGoal() }, 'goal').name('Skip to near the destination');
     gui.add({ copy: () => void this.copyConfig() }, 'copy').name('Copy settings as JSON');
@@ -101,6 +100,7 @@ export class DebugPanel {
     light.add(l, 'sunIntensity', 0, 6);
     light.add(l, 'ambientIntensity', 0, 4);
     light.add(l, 'fogDensity', 0.0003, 0.006, 0.0001);
+    light.add(env, 'clouds', 0, 1);
     light.onChange(applyLook);
 
     if (env.aurora) {

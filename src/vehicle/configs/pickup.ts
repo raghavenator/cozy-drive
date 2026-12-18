@@ -1,0 +1,71 @@
+import type { VehicleConfig } from '../types';
+
+export const pickup: VehicleConfig = {
+  id: 'pickup',
+  name: 'Biscuit',
+  tagline: 'Old pickup. Slow, bouncy, charming.',
+  mass: 1300,
+  engine: {
+    topSpeed: 23,
+    reverseSpeed: 6.5,
+    acceleration: 4.4,
+    braking: 8,
+    coasting: 1.2,
+  },
+  suspension: {
+    stiffness: 1.45,
+    damping: 0.19,
+    travel: 0.22,
+    rideHeight: 0.64,
+  },
+  tyres: {
+    gripFront: 1.06,
+    gripRear: 1.2,
+    response: 9.5,
+    handbrakeGrip: 0.34,
+    handbrakeBraking: 3.8,
+    allTerrain: 0.3,
+  },
+  steering: {
+    maxAngle: 33,
+    cornering: 6.2,
+  },
+  body: {
+    rollInfluence: 0.42,
+    visualRoll: 0.013,
+    visualPitch: 0.013,
+  },
+  shape: {
+    wheelbase: 2.7,
+    track: 1.5,
+    wheelRadius: 0.39,
+    wheelWidth: 0.24,
+    width: 1.7,
+    sillHeight: 0.38,
+    bodyProfile: [
+      [2.08, 0.5], [2.14, 0.86], [2.02, 1.08], [0.98, 1.18],
+      [-0.32, 1.16], [-0.36, 0.94], [-2.1, 0.94], [-2.12, 0.5],
+    ],
+    cabinProfile: [
+      [1.02, 1.12], [0.68, 1.68], [0.46, 1.8], [-0.1, 1.8], [-0.28, 1.68], [-0.36, 1.12],
+    ],
+    cabinWidth: 1.52,
+    cabinTaper: 0.12,
+    pillarZ: -0.14,
+    headlight: { y: 0.86, x: 0.6, radius: 0.165 },
+    taillight: { y: 0.74, x: 0.74, width: 0.12, height: 0.2 },
+    roofRack: false,
+    spareWheel: false,
+    bed: { front: -0.42, rear: -2.1, floor: 0.95, rail: 1.3 },
+    archTrims: false,
+    hoodCamera: [0, 1.46, 1.2],
+  },
+  colors: {
+    body: '#7fb0b4',
+    trim: '#5a5350',
+    glass: '#4a5c64',
+    rim: '#f4ead4',
+    tyre: '#3a383c',
+    accent: '#f6ead0',
+  },
+};

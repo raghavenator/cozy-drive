@@ -10,6 +10,10 @@ export interface LightingPreset {
   ambientGround: string;
   ambientIntensity: number;
   fogDensity: number;
+  /** 0 = day, 1 = full night. Brings out stars, moon, aurora, fireflies and headlights. */
+  night: number;
+  /** Brightness of the visible sun. 0 hides it. */
+  sunDisc: number;
 }
 
 /** One layer of rolling noise. */
@@ -21,7 +25,8 @@ export interface NoiseLayer {
 }
 
 export type PlantKind =
-  | 'pine' | 'snowPine' | 'bareTree' | 'roundTree' | 'bush' | 'rock' | 'snowRock' | 'grass' | 'flower';
+  | 'pine' | 'snowPine' | 'bareTree' | 'roundTree' | 'maple' | 'blossomTree' | 'cactus' | 'bush' | 'rock'
+  | 'snowRock' | 'mesa' | 'seaStack' | 'grass' | 'flower';
 
 /** A frozen lake beside the trail. */
 export interface LakeConfig {
@@ -30,6 +35,19 @@ export interface LakeConfig {
   /** +1 left of the trail, -1 right. */
   side: 1 | -1;
   radius: number;
+}
+
+/** Open sea along one side of the trail, below cliffs. */
+export interface CoastConfig {
+  /** +1 left of the trail, -1 right. */
+  side: 1 | -1;
+  /** Metres from the trail to the cliff edge, and how far bays and headlands vary it. */
+  distance: number;
+  wobble: number;
+  /** Metres from the lowest part of the trail down to the water. */
+  drop: number;
+  deep: string;
+  shallow: string;
 }
 
 export interface AuroraConfig {
@@ -77,6 +95,21 @@ export interface SnowfallConfig {
   fallSpeed: number;
 }
 
+/** Leaves or petals tumbling down around the camera. */
+export interface DriftConfig {
+  kind: 'leaf' | 'petal';
+  count: number;
+  size: number;
+  fallSpeed: number;
+  colors: string[];
+}
+
+export interface FlockConfig {
+  kind: 'butterfly' | 'gull';
+  count: number;
+  colors: string[];
+}
+
 /** The look applied to the finished picture. */
 export interface GradeConfig {
   bloom: number;
@@ -94,6 +127,13 @@ export interface AmbienceConfig {
   wind: number;
   /** Cutoff of the wind's tone in Hz. Lower = deeper. */
   windTone: number;
+  /** Surf against the cliffs. */
+  waves?: number;
+  /** Songbirds by day. */
+  birds?: number;
+  gulls?: number;
+  /** Crickets by night. */
+  crickets?: number;
 }
 
 export interface PlantConfig {
@@ -104,6 +144,8 @@ export interface PlantConfig {
   tints: string[];
   /** 0 = spread evenly, 1 = only in groves. */
   clumping: number;
+  /** Grows on land unless set to stand in the sea. */
+  where?: 'sea';
   /** Clear space beside the trail, in metres. */
   trailGap: number;
   /** Solid radius in metres at scale 1. 0 = drive straight through. */
@@ -115,10 +157,18 @@ export interface PlantConfig {
 export interface EnvironmentConfig {
   id: string;
   name: string;
+  tagline: string;
   destination: string;
+  /** What stands at A and at B. */
+  landmarks: {
+    start: 'cabin' | 'adobe';
+    roof: string;
+    goal: 'lookout' | 'windmill' | 'arch' | 'lighthouse' | 'cherryTree';
+  };
   terrain: {
     layers: NoiseLayer[];
     lakes: LakeConfig[];
+    coast?: CoastConfig;
     /** Extra rise under the destination, so it shows from far away. */
     goalHill: NoiseLayer;
     surface: SurfaceId;
@@ -142,16 +192,23 @@ export interface EnvironmentConfig {
   /** 0..2, overall wind. */
   wind: number;
   markerColor: string;
+  /** The signature look, used as is while the day/night cycle is off. */
   lighting: LightingPreset;
-  /** Optional second look, switched from the tuning panel. */
-  nightLighting?: LightingPreset;
-  headlights: boolean;
+  /** Time of day the signature look belongs to, 0..24. The cycle starts here. */
+  hour: number;
+  /** 0..1, how much of the sky the clouds fill. */
+  clouds: number;
+  /** Whether the "Soft rain" setting applies here. */
+  canRain: boolean;
   /** Added to the chase camera, to show more or less sky. */
   framing: { height: number; lookHeight: number };
   aurora?: AuroraConfig;
   stars?: StarsConfig;
   moon?: MoonConfig;
   snowfall?: SnowfallConfig;
+  drift?: DriftConfig;
+  flocks?: FlockConfig[];
+  fireflies?: number;
   grade: GradeConfig;
   ambience: AmbienceConfig;
 }

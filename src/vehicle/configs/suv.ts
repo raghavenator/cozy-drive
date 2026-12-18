@@ -1,0 +1,71 @@
+import type { VehicleConfig } from '../types';
+
+export const suv: VehicleConfig = {
+  id: 'suv',
+  name: 'Juniper',
+  tagline: 'Tall SUV. Soft and sure off the trail.',
+  mass: 1650,
+  engine: {
+    topSpeed: 29,
+    reverseSpeed: 7.5,
+    acceleration: 5.4,
+    braking: 9.5,
+    coasting: 1,
+  },
+  suspension: {
+    stiffness: 1.32,
+    damping: 0.36,
+    travel: 0.26,
+    rideHeight: 0.72,
+  },
+  tyres: {
+    gripFront: 1.12,
+    gripRear: 1.24,
+    response: 10.5,
+    handbrakeGrip: 0.36,
+    handbrakeBraking: 4.2,
+    allTerrain: 0.65,
+  },
+  steering: {
+    maxAngle: 32,
+    cornering: 6.6,
+  },
+  body: {
+    rollInfluence: 0.4,
+    visualRoll: 0.011,
+    visualPitch: 0.009,
+  },
+  shape: {
+    wheelbase: 2.62,
+    track: 1.6,
+    wheelRadius: 0.43,
+    wheelWidth: 0.3,
+    width: 1.84,
+    sillHeight: 0.44,
+    bodyProfile: [
+      [2.04, 0.58], [2.08, 0.84], [2, 1.1], [0.94, 1.2],
+      [-1.98, 1.22], [-2.06, 1.06], [-2.06, 0.6],
+    ],
+    cabinProfile: [
+      [1, 1.16], [0.56, 1.78], [0.36, 1.86], [-1.72, 1.86], [-1.88, 1.78], [-2, 1.18],
+    ],
+    cabinWidth: 1.7,
+    cabinTaper: 0.1,
+    pillarZ: -0.42,
+    headlight: { y: 0.92, x: 0.66, radius: 0.15 },
+    taillight: { y: 0.94, x: 0.76, width: 0.15, height: 0.32 },
+    roofRack: true,
+    spareWheel: true,
+    bed: null,
+    archTrims: true,
+    hoodCamera: [0, 1.5, 1.15],
+  },
+  colors: {
+    body: '#7f9c86',
+    trim: '#4d4f52',
+    glass: '#46595f',
+    rim: '#e9e2d2',
+    tyre: '#38373b',
+    accent: '#f3e7cf',
+  },
+};

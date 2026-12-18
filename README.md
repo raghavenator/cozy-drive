@@ -4,7 +4,7 @@ A calm 3D driving game for the browser. No timers, no damage, no fail states.
 
 **Play it:** https://raghavenator.github.io/cozy-drive/
 
-**Status: Phase 3.** Drive through a snowy night under the northern lights, from a cabin (A) to a fire lookout (B), or wander off across the frozen lakes. A second place, Green Hills, is in the menu. Every route is generated from a seed.
+**Status: Phase 4, all planned phases done.** Pick one of six places and three cars, then drive a trail from A to a landmark at B, or wander off anywhere. Every route is generated from a seed.
 
 ## Run it
 
@@ -29,7 +29,7 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | H | Headlights |
 | M | Mute |
 | P | Photo mode: freezes the car, drag to orbit, scroll to zoom |
-| Esc | Menu: change place, sound, graphics quality |
+| Esc | Menu: change place or car, day and night, rain, sound, graphics quality |
 | ` | Tuning panel |
 
 ## Where to tweak things
@@ -40,9 +40,10 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | `src/config/driving.ts` | Gravity, input smoothing, driving assists |
 | `src/config/camera.ts` | Chase and hood camera |
 | `src/config/surfaces.ts` | Grip, drag, spray, tyre tracks and sound per surface |
+| `src/config/dayNight.ts` | Length of a day and the sky colours through it |
 | `src/config/quality.ts` | Low, medium and high graphics presets |
 | `src/config/audio.ts` | Sound levels, and paths for your own music or ambience files |
-| `src/environments/*.ts` | One file per environment: land shape, trail, plants, lakes, light, aurora, stars, snow, fog, wind, colour grade |
+| `src/environments/*.ts` | One file per environment: land shape, trail, plants, landmarks, lakes or coast, wildlife, light, aurora, stars, snow, fog, wind, colour grade |
 
 Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" to keep them.
 
@@ -54,8 +55,10 @@ Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" 
 - `src/world` builds one place from an environment and a seed. `Terrain` is the pure height function, `Route` is the trail, `TerrainChunks` and `Foliage` draw what is near the car, and `World` ties them together. Physics only sees the `Ground` interface, a single `raycast` method. Rapier can implement that later without changing the suspension or tyre code. Trees, rocks and buildings are simple circles that nudge the car away through `VehiclePhysics.pushFrom`.
 - `src/environments` holds environment configs.
 - `src/sky` has the dome, stars and moon. `AuroraMap` draws the aurora into a small texture of the upper sky, and the dome, the snow and the lake ice all read from it, so the reflections always match.
-- `src/effects` has snowfall, tyre spray, tyre tracks and post-processing.
-- `src/audio` synthesizes everything (engine, tyres, wind, music), so there are no sound files to load.
+- `src/sky/DayNight.ts` works out the light for any hour and weather. Each place blends its signature light in around its own hour.
+- `src/effects` has snow, leaves, rain, fireflies, butterflies and gulls (grouped by `Atmosphere`), tyre spray and tracks, and post-processing.
+- On the coast, `Terrain.edgeSolid` gently turns cars back at the cliff fence.
+- `src/audio` synthesizes everything (engine, tyres, wind, surf, birds, music), so there are no sound files to load.
 - `src/camera`, `src/ui` and `src/debug` each do what they say.
 
 ## Phases
@@ -63,7 +66,7 @@ Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" 
 1. **Driving feel** (done): one car, cameras, tuning panel.
 2. **The drive** (done): chunked noise terrain, trail, A to B, arrival moment.
 3. **Northern Lights Tundra** (done): aurora, stars, snow, frozen lakes, post-processing, sound, pause menu and quality presets.
-4. **More:** SUV, pickup, the other four environments, title screen and day/night cycle.
+4. **More** (done): SUV, pickup, four more environments, title screen, day/night cycle and soft rain.
 
 ## Deploying
 

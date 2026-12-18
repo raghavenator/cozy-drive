@@ -4,6 +4,7 @@ import type { AmbienceConfig } from '../environments/types';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import { EngineSound } from './EngineSound';
 import { Music } from './Music';
+import { NatureSound, type Weather } from './NatureSound';
 import { createCrackle, createNoise } from './noise';
 import { TyreSound } from './TyreSound';
 import { WindSound } from './WindSound';
@@ -16,6 +17,7 @@ export class AudioSystem {
   private engine!: EngineSound;
   private tyres!: TyreSound;
   private wind!: WindSound;
+  private nature!: NatureSound;
   private music!: Music;
   private quiet = false;
 
@@ -56,11 +58,12 @@ export class AudioSystem {
     if (this.context) this.music.settle();
   }
 
-  update(physics: VehiclePhysics, pedal: number, dt: number): void {
+  update(physics: VehiclePhysics, pedal: number, weather: Weather, dt: number): void {
     if (!this.context || this.context.state !== 'running') return;
     this.engine.update(physics, pedal, dt);
     this.tyres.update(physics);
     this.wind.update(this.ambience, Math.abs(physics.forwardSpeed), dt);
+    this.nature.update(this.ambience, weather, dt);
     this.music.update();
   }
 
@@ -85,6 +88,7 @@ export class AudioSystem {
     this.engine = new EngineSound(ctx, this.buses.effects);
     this.tyres = new TyreSound(ctx, this.buses.effects, noise, createCrackle(ctx));
     this.wind = new WindSound(ctx, this.buses.ambience, noise, audioConfig.files.ambience);
+    this.nature = new NatureSound(ctx, this.buses.ambience, noise);
     this.music = new Music(ctx, this.buses.music, audioConfig.files.music);
     this.applySettings();
   }

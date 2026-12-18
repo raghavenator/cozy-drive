@@ -4,7 +4,9 @@ import type { EnvironmentConfig } from './types';
 export const greenHills: EnvironmentConfig = {
   id: 'green-hills',
   name: 'Green Hills',
+  tagline: 'Easy summer hills, fireflies after dark',
   destination: 'the lookout',
+  landmarks: { start: 'cabin', roof: '#7c8f86', goal: 'lookout' },
   terrain: {
     layers: [
       { size: 450, height: 20 },
@@ -37,10 +39,13 @@ export const greenHills: EnvironmentConfig = {
     { kind: 'flower', density: 420, scale: [1, 1.8], tints: ['#fff3dd', '#f2c46d', '#e89a8b', '#b7a3d6'], clumping: 0.9, trailGap: 3.8, solid: 0, sway: 1.2 },
   ],
   wind: 1,
-  headlights: false,
+  hour: 15,
+  clouds: 0.45,
+  canRain: true,
+  fireflies: 160,
   framing: { height: 0, lookHeight: 0 },
   grade: { bloom: 0.45, bloomThreshold: 0.85, vignette: 0.32, warmth: 0.05, saturation: 0.06, contrast: 0.03, grain: 0.05 },
-  ambience: { wind: 0.35, windTone: 520 },
+  ambience: { wind: 0.35, windTone: 520, birds: 0.6, crickets: 0.7 },
   markerColor: '#ffb84a',
   lighting: {
     sunDirection: [0.6, 0.62, -0.5],
@@ -52,16 +57,7 @@ export const greenHills: EnvironmentConfig = {
     ambientGround: '#b3a58c',
     ambientIntensity: 2.3,
     fogDensity: 0.0016,
-  },
-  nightLighting: {
-    sunDirection: [0.5, 0.7, 0.4],
-    skyTop: '#141d38',
-    skyHorizon: '#34456a',
-    sun: '#8fb0e8',
-    sunIntensity: 0.8,
-    ambientSky: '#7c8fc0',
-    ambientGround: '#4a5068',
-    ambientIntensity: 0.9,
-    fogDensity: 0.0024,
+    night: 0,
+    sunDisc: 1,
   },
 };

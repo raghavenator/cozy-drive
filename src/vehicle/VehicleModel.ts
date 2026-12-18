@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh,
-  MeshStandardMaterial, Object3D, Quaternion, Shape, SpotLight, Vector2, Vector3,
+  MeshStandardMaterial, Object3D, Quaternion, Shape, SphereGeometry, SpotLight, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -48,6 +48,9 @@ export class VehicleModel {
     this.buildBody();
     this.buildLights();
     if (config.shape.roofRack) this.buildRoofRack();
+    if (config.shape.spareWheel) this.buildSpareWheel();
+    if (config.shape.bed) this.buildBed(config.shape.bed);
+    if (config.shape.archTrims) this.buildArchTrims();
     this.buildWheels();
     this.setHeadlights(false);
   }
@@ -209,6 +212,57 @@ export class VehicleModel {
       this.add(new RoundedBoxGeometry(0.64, 0.235, 0.05, 2, 0.015), accent, 0.2, roof + 0.19, pillarZ - 0.05 + dz);
     }
     this.add(new CylinderGeometry(0.13, 0.13, 0.76, 16).rotateX(Math.PI / 2), blanket, -0.3, roof + 0.21, pillarZ - 0.05);
+  }
+
+  private buildSpareWheel(): void {
+    const { bodyProfile, wheelRadius: r, headlight } = this.config.shape;
+    const { tyre, rim, trim } = this.materials;
+    const rear = Math.min(...bodyProfile.map((p) => p[0]));
+    const at = (geometry: BufferGeometry, material: MeshStandardMaterial, back: number) =>
+      this.add(geometry.rotateX(Math.PI / 2), material, 0, headlight.y + 0.3, rear - back);
+    at(new CylinderGeometry(r * 0.3, r * 0.3, 0.14, 12), trim, 0.06);
+    at(new CylinderGeometry(r * 0.88, r * 0.88, 0.22, 28), tyre, 0.2);
+    at(new CylinderGeometry(r * 0.56, r * 0.56, 0.24, 24), rim, 0.2);
+    at(new CylinderGeometry(r * 0.14, r * 0.14, 0.27, 12), trim, 0.2);
+  }
+
+  /** Sides and a tailgate around the load bed, with something cozy to carry. */
+  private buildBed({ front, rear, floor, rail }: NonNullable<VehicleConfig['shape']['bed']>): void {
+    const { width } = this.config.shape;
+    const { paint, trim } = this.materials;
+    const height = rail - floor;
+    const length = front - rear;
+    const middle = (front + rear) / 2;
+    for (const side of [1, -1]) {
+      this.add(new RoundedBoxGeometry(0.1, height, length, 2, 0.03), paint, side * (width / 2 - 0.06), floor + height / 2, middle);
+      this.add(new RoundedBoxGeometry(0.13, 0.05, length, 2, 0.02), trim, side * (width / 2 - 0.06), rail, middle);
+    }
+    this.add(new RoundedBoxGeometry(width - 0.06, height, 0.09, 2, 0.03), paint, 0, floor + height / 2, rear + 0.03);
+    this.add(new RoundedBoxGeometry(width - 0.2, height, 0.06, 2, 0.02), paint, 0, floor + height / 2, front);
+
+    const own = (color: string) => new MeshStandardMaterial({ color, roughness: 0.95 });
+    const straw = own('#dcb964');
+    const wood = own('#a9794f');
+    this.add(new RoundedBoxGeometry(0.62, 0.42, 0.95, 2, 0.06), straw, 0.38, floor + 0.22, front - 0.62);
+    this.add(new RoundedBoxGeometry(0.62, 0.38, 0.9, 2, 0.06), straw, 0.34, floor + 0.62, front - 0.62).rotation.y = 0.14;
+    this.add(new BoxGeometry(0.52, 0.36, 0.52), wood, -0.38, floor + 0.2, front - 0.46);
+    const pot = this.add(new CylinderGeometry(0.15, 0.11, 0.24, 12), own('#c9764f'), -0.4, floor + 0.14, front - 1.15);
+    pot.rotation.y = 0.3;
+    for (const [x, y, z] of [[0, 0.22, 0], [0.09, 0.14, 0.05], [-0.08, 0.15, -0.05]]) {
+      this.add(new SphereGeometry(0.13, 8, 6), own('#7d9c6a'), -0.4 + x, floor + 0.24 + y, front - 1.15 + z);
+    }
+  }
+
+  private buildArchTrims(): void {
+    const { wheelRadius: r, wheelbase, width, sillHeight } = this.config.shape;
+    const start = Math.asin((sillHeight - r) / (r + 0.13));
+    for (const side of [1, -1]) {
+      for (const end of [1, -1]) {
+        // A half ring standing up over the wheel, turned to face sideways.
+        const arch = new TorusGeometry(r + 0.13, 0.055, 6, 20, Math.PI - start * 2).rotateZ(start).rotateY(Math.PI / 2);
+        this.add(arch, this.materials.trim, side * (width / 2 - 0.02), r, (end * wheelbase) / 2);
+      }
+    }
   }
 
   private buildWheels(): void {

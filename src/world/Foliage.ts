@@ -39,6 +39,8 @@ interface Species {
 export class Foliage {
   readonly group = new Group();
   private readonly species: Species[];
+  /** Extra search distance for solids, set by the widest plant. */
+  private readonly widest: number;
   private ahead: { s: Species; cx: number; cz: number }[] = [];
   private readonly uniforms = {
     uTime: { value: 0 },
@@ -48,6 +50,7 @@ export class Foliage {
   };
 
   constructor(private readonly terrain: Terrain, private readonly density: number) {
+    this.widest = Math.max(0, ...terrain.env.plants.map((p) => p.solid * p.scale[1]));
     this.species = terrain.env.plants.map((plant, index) => {
       const cover = plant.kind === 'grass' || plant.kind === 'flower';
       const near = this.createMesh(plant, true, cover, cover ? COVER_REACH : DETAIL_REACH);
@@ -114,7 +117,8 @@ export class Foliage {
   }
 
   /** Trunks and rocks close to a point. */
-  forEachSolid(x: number, z: number, reach: number, visit: (solid: Solid) => void): void {
+  forEachSolid(x: number, z: number, margin: number, visit: (solid: Solid) => void): void {
+    const reach = margin + this.widest;
     const x0 = Math.floor((x - reach) / CHUNK_SIZE);
     const x1 = Math.floor((x + reach) / CHUNK_SIZE);
     const z0 = Math.floor((z - reach) / CHUNK_SIZE);
@@ -171,19 +175,22 @@ export class Foliage {
 
       const grove = smoothstep(-0.1, 0.45, terrain.noise(x / groveSize + index * 31.4, z / groveSize));
       if (chance > lerp(1, grove, plant.clumping)) continue;
-      if (terrain.trailDistance(x, z) < plant.trailGap) continue;
+      const radius = plant.solid * size;
+      if (terrain.trailDistance(x, z) < plant.trailGap + radius) continue;
       const clearing = terrain.clearingDistance(x, z);
       const tall = plant.solid || plant.kind === 'bush';
-      if (clearing < (tall ? 27 : 7)) continue;
+      if (clearing < (tall ? 27 + radius : 7)) continue;
       const height = terrain.heightAt(x, z);
       if (terrain.iceDepth(x, z) > -0.35) continue;
+      const offshore = terrain.coastDistance(x, z);
+      if (plant.where === 'sea' ? offshore < 22 || offshore > 190 : offshore > -4.5) continue;
 
       position.set(x, height - 0.06 * size, z);
       rotation.setFromAxisAngle(UP, spin);
       scale.set(size, size * (0.9 + chance * 0.25), size);
       matrix.compose(position, rotation, scale).toArray(matrices, count * 16);
       color.copy(tint).multiplyScalar(brightness).toArray(colors, count * 3);
-      if (plant.solid) solids.push({ x, z, radius: plant.solid * size });
+      if (plant.solid) solids.push({ x, z, radius });
       count++;
     }
     return { matrices: matrices.slice(0, count * 16), colors: colors.slice(0, count * 3), count, solids };
@@ -193,7 +200,7 @@ export class Foliage {
     const r = Math.ceil(reach);
     let chunks = 0;
     for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.hypot(dx, dz) <= reach) chunks++;
-    const material = this.createMaterial(plant.sway, cover);
+    const material = this.createMaterial(plant.sway, cover, plant.solid);
     const mesh = new InstancedMesh(plantGeometry(plant.kind, detailed), material, plant.density * chunks);
     mesh.setColorAt(0, new Color());
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -206,15 +213,16 @@ export class Foliage {
   }
 
   /** Adds wind, distance fade for ground cover, and see-through trees in front of the car. */
-  private createMaterial(sway: number, cover: boolean): MeshStandardMaterial {
+  private createMaterial(sway: number, cover: boolean, solid: number): MeshStandardMaterial {
     const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms, { uSway: { value: sway } });
+      Object.assign(shader.uniforms, this.uniforms, { uSway: { value: sway }, uSolid: { value: solid } });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
           uniform float uTime;
           uniform float uWind;
           uniform float uSway;
+          uniform float uSolid;
           uniform vec3 uCar;
           uniform vec2 uCoverFade;
           varying float vClear;`)
@@ -232,7 +240,7 @@ export class Foliage {
               : `vec2 toCar = uCar.xz - cameraPosition.xz;
                  float t = clamp(dot(root.xz - cameraPosition.xz, toCar) / max(dot(toCar, toCar), 0.01), 0.0, 1.0);
                  float gap = distance(root.xz, cameraPosition.xz + toCar * t);
-                 vClear = mix(smoothstep(1.6, 4.2, gap), 1.0, smoothstep(0.8, 0.95, t));`}
+                 vClear = mix(smoothstep(1.6, 4.2, gap - uSolid * length(instanceMatrix[0].xyz)), 1.0, smoothstep(0.8, 0.95, t));`}
           }`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>

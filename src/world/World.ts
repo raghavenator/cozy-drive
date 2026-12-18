@@ -1,8 +1,10 @@
 import { Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
 import type { EnvironmentConfig } from '../environments/types';
+import { CliffFence } from './CliffFence';
 import { Foliage, type Solid } from './Foliage';
 import { GoalMarker } from './GoalMarker';
-import { createCabin, createLookout, type Landmark } from './landmarks';
+import { createLandmarks, type Landmark } from './landmarks';
+import { Ocean } from './Ocean';
 import { Terrain } from './Terrain';
 import { CHUNK_SIZE, TerrainChunks } from './TerrainChunks';
 
@@ -15,10 +17,13 @@ export class World {
   readonly goal: Vector3;
   /** Middle of the lookout, for the arrival camera. */
   readonly lookout: Vector3;
+  readonly arrivalView: number;
   private readonly chunks: TerrainChunks;
   private readonly foliage: Foliage;
   private readonly landmarks: Landmark[];
   private readonly landmarkSolids: Solid[] = [];
+  private readonly ocean: Ocean | null = null;
+  private readonly fence: CliffFence | null = null;
   private cell = '';
 
   constructor(readonly env: EnvironmentConfig, readonly seed: number, density = 1) {
@@ -30,10 +35,16 @@ export class World {
     this.marker = new GoalMarker(env.markerColor);
     this.marker.group.position.copy(this.goal);
 
-    this.landmarks = [createCabin(env.snowy), createLookout(env.snowy)];
+    this.landmarks = createLandmarks(env);
     this.place(this.landmarks[0], -9.5, 1);
+    this.arrivalView = this.landmarks[1].view ?? 1;
     this.lookout = this.place(this.landmarks[1], goal.x + 11, goal.z + 9);
     this.group.add(this.chunks.group, this.foliage.group, this.marker.group);
+    if (env.terrain.coast) {
+      this.ocean = new Ocean(this.terrain.seaLevel!, env.terrain.coast);
+      this.fence = new CliffFence(this.terrain);
+      this.group.add(this.ocean.mesh, this.fence.mesh);
+    }
   }
 
   /** Build everything around a point now, for a clean start. */
@@ -48,6 +59,7 @@ export class World {
     this.foliage.work(1);
     this.foliage.update(time, car);
     this.marker.update(time, camera, dt);
+    this.ocean?.update(camera);
     for (const landmark of this.landmarks) landmark.update(time);
   }
 
@@ -55,11 +67,15 @@ export class World {
   forEachSolid(x: number, z: number, visit: (solid: Solid) => void): void {
     this.foliage.forEachSolid(x, z, 5, visit);
     this.landmarkSolids.forEach(visit);
+    const edge = this.terrain.edgeSolid(x, z);
+    if (edge) visit(edge);
   }
 
   dispose(): void {
     this.chunks.dispose();
     this.foliage.dispose();
+    this.ocean?.dispose();
+    this.fence?.dispose();
     for (const root of [this.marker.group, ...this.landmarks.map((l) => l.group)]) {
       root.traverse((o) => {
         if (!(o instanceof Mesh)) return;

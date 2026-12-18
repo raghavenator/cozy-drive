@@ -2,6 +2,7 @@ import { createNoise2D } from 'simplex-noise';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { seededRandom } from '../core/random';
 import type { EnvironmentConfig } from '../environments/types';
+import type { Solid } from './Foliage';
 import { HeightGround } from './HeightGround';
 import { Route, routeDistance, type RouteSample } from './Route';
 
@@ -14,6 +15,13 @@ const BASIN = 1.28;
 /** Where the land is back to its natural height. */
 const SHORE = 2.6;
 
+/** Returned when there is no sea. */
+const INLAND = -1e4;
+/** Metres over which the cliff falls to the sea bed. */
+const CLIFF = 9;
+/** Cars are turned back this far from the edge. */
+const FENCE = 3;
+
 /** The shape of the land: noise hills, frozen lakes, a graded trail and a flat clearing at A and B. */
 export class Terrain {
   readonly route: Route;
@@ -21,6 +29,8 @@ export class Terrain {
   /** Shared smooth noise, -1..1, for colour patches and groves. */
   readonly noise: (x: number, y: number) => number;
   readonly goal: { x: number; z: number };
+  /** Height of the water, if this place has a coast. */
+  readonly seaLevel: number | null = null;
   private readonly lakes: Lake[] = [];
   /** Set by heightAt: how far the ice surface sits above the lake bed. Negative on dry land. */
   private ice = DRY;
@@ -44,6 +54,12 @@ export class Terrain {
       for (let dz = -radius; dz <= radius; dz += 10) level = Math.min(level, this.route.heightAt(z + dz) - 1.4);
       this.lakes.push({ x, z, radius, level });
     }
+    const { coast } = env.terrain;
+    if (coast) {
+      let lowest = Infinity;
+      for (let z = 0; z <= length; z += 10) lowest = Math.min(lowest, this.route.heightAt(z));
+      this.seaLevel = lowest - coast.drop;
+    }
     this.ground = new HeightGround(
       (x, z) => this.heightAt(x, z),
       (x, z) => {
@@ -66,6 +82,14 @@ export class Terrain {
     h = this.flatten(h, x, z, 0, 0);
     h = this.flatten(h, x, z, this.goal.x, this.goal.z);
 
+    if (this.seaLevel !== null) {
+      // Land never dips near the water, however deep the valley.
+      const floor = this.seaLevel + 5;
+      h = floor + 3 * Math.log1p(Math.exp((h - floor) / 3));
+      const out = this.coastDistance(x, z);
+      if (out > 0) h = lerp(h, this.seaLevel - 9 + 2 * this.noise(x / 30, z / 30), smoothstep(0, CLIFF, out));
+    }
+
     this.ice = DRY;
     for (const lake of this.lakes) {
       const t = this.shoreRatio(lake, x, z);
@@ -84,6 +108,37 @@ export class Terrain {
   iceDepth(x: number, z: number): number {
     this.heightAt(x, z);
     return this.ice;
+  }
+
+  /** Metres past the cliff edge toward the sea. Negative on land. */
+  coastDistance(x: number, z: number): number {
+    const { coast } = this.env.terrain;
+    if (!coast) return INLAND;
+    return this.route.sample(x, z, this.sample).side * coast.side - this.edgeOffset(z);
+  }
+
+  /** The x of the fence line at this z. */
+  fenceX(z: number): number {
+    const { side } = this.env.terrain.coast!;
+    const slope = (this.route.xAt(z + 2) - this.route.xAt(z - 2)) / 4;
+    return this.route.xAt(z) + side * (this.edgeOffset(z) - FENCE) * Math.sqrt(1 + slope * slope);
+  }
+
+  /** Near a cliff, a huge circle out at sea that only just touches the fence line. Pushing cars out of it keeps them on land. */
+  edgeSolid(x: number, z: number): Solid | null {
+    const out = this.coastDistance(x, z);
+    if (out < -15) return null;
+    const gx = this.coastDistance(x + 1, z) - this.coastDistance(x - 1, z);
+    const gz = this.coastDistance(x, z + 1) - this.coastDistance(x, z - 1);
+    const size = Math.hypot(gx, gz);
+    const radius = 400;
+    const reach = (-FENCE - out) / (size / 2) + radius;
+    return { x: x + (gx / size) * reach, z: z + (gz / size) * reach, radius };
+  }
+
+  private edgeOffset(z: number): number {
+    const { distance, wobble } = this.env.terrain.coast!;
+    return distance + wobble * (this.noise(z / 170, 33.1) + 0.3 * this.noise(z / 45, 8.7));
   }
 
   trailDistance(x: number, z: number): number {

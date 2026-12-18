@@ -4,7 +4,9 @@ import type { EnvironmentConfig } from './types';
 export const northernLights: EnvironmentConfig = {
   id: 'northern-lights',
   name: 'Northern Lights Tundra',
+  tagline: 'Aurora over snow and frozen lakes',
   destination: 'the lookout',
+  landmarks: { start: 'cabin', roof: '#e9f0fb', goal: 'lookout' },
   terrain: {
     layers: [
       { size: 480, height: 17 },
@@ -49,8 +51,12 @@ export const northernLights: EnvironmentConfig = {
     ambientGround: '#51648c',
     ambientIntensity: 1.15,
     fogDensity: 0.0017,
+    night: 1,
+    sunDisc: 0,
   },
-  headlights: true,
+  hour: 23.5,
+  clouds: 0,
+  canRain: false,
   framing: { height: -0.6, lookHeight: 1.7 },
   aurora: {
     brightness: 1,

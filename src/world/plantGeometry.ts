@@ -16,6 +16,11 @@ export function plantGeometry(kind: PlantKind, detailed: boolean): BufferGeometr
     case 'bareTree': return bareTree(detailed);
     case 'snowRock': return dustWithSnow(blob(0.85, 0.35, detailed ? 1 : 0, 0.3, 11));
     case 'roundTree': return roundTree(detailed);
+    case 'maple': return broadTree(detailed, '#8a6a58', '#9c7a64');
+    case 'blossomTree': return broadTree(detailed, '#7a5f5c', '#8f706a');
+    case 'cactus': return cactus(detailed);
+    case 'mesa': return mesa(detailed, 1.4, 1, 0.9, 1);
+    case 'seaStack': return mesa(detailed, 0.85, 0.6, 0.42, 1.5);
     case 'bush': return blob(0.75, 0.55, detailed ? 1 : 0, 0.35, 5);
     case 'rock': return blob(0.85, 0.35, detailed ? 1 : 0, 0.3, 11);
     case 'grass': return grass();
@@ -103,6 +108,81 @@ function roundTree(detailed: boolean): BufferGeometry {
   return mergeGeometries(parts);
 }
 
+/** A spreading crown on a forked trunk. */
+function broadTree(detailed: boolean, trunkLow: string, trunkHigh: string): BufferGeometry {
+  const parts = [shade(new CylinderGeometry(0.13, 0.26, 2.5, detailed ? 7 : 4, 1).translate(0, 1.1, 0), trunkLow, trunkHigh)];
+  if (detailed) {
+    for (const [lean, turn] of [[0.7, 0.4], [0.75, 2.5], [0.6, 4.5]]) {
+      const limb = new CylinderGeometry(0.06, 0.12, 1.7, 5, 1).translate(0, 0.8, 0).rotateZ(lean).rotateY(turn).translate(0, 2, 0);
+      parts.push(shade(limb, trunkLow, trunkHigh));
+    }
+  }
+  const puffs = detailed
+    ? [[0, 4.5, 0, 1.45], [1.35, 3.6, 0.3, 1.15], [-1.1, 3.7, 0.85, 1.2], [-0.5, 3.5, -1.25, 1.15], [0.75, 3.9, -0.9, 1], [0.5, 3.5, 1.25, 1]]
+    : [[0, 4.1, 0, 1.9], [0.7, 3.4, 0.5, 1.5]];
+  puffs.forEach(([x, y, z, r], i) => {
+    const puff = wobble(new IcosahedronGeometry(r, detailed ? 1 : 0), 0.15, i + 21).scale(1, 0.82, 1).translate(x, y, z);
+    parts.push(shade(puff, '#b5a5a2', '#ffffff'));
+  });
+  return mergeGeometries(parts);
+}
+
+/** A saguaro with two raised arms. */
+function cactus(detailed: boolean): BufferGeometry {
+  const sides = detailed ? 9 : 5;
+  const stem = (radius: number, height: number, x: number, y: number) => {
+    const body = new CylinderGeometry(radius * 0.92, radius, height, sides, 1).translate(x, y + height / 2, 0);
+    const cap = new ConeGeometry(radius * 0.92, radius * 0.9, sides, 1).translate(x, y + height + radius * 0.45, 0);
+    return [shade(body, '#c2c9b4', '#ffffff'), shade(cap, '#f4f6e8', '#ffffff')];
+  };
+  const elbow = (length: number, x: number, y: number) =>
+    shade(new CylinderGeometry(0.17, 0.17, length, sides, 1).rotateZ(Math.PI / 2).translate(x, y, 0), '#c8cfba', '#e8ecd8');
+  return mergeGeometries([
+    ...stem(0.32, 3.6, 0, -0.2), elbow(0.8, 0.5, 1.6), ...stem(0.19, 1.2, 0.85, 1.5),
+    elbow(0.7, -0.45, 2.1), ...stem(0.17, 0.8, -0.75, 2),
+  ]);
+}
+
+/** A flat-topped rock tower with layered colours: sloping rubble at the foot, then a steep wall. */
+function mesa(detailed: boolean, foot: number, base: number, top: number, height: number): BufferGeometry {
+  const sides = detailed ? 17 : 10;
+  const rings = [
+    [-0.45, foot + 0.25], [0, foot], [0.3 * height, base], [0.34 * height, base * 0.97], [0.55 * height, base * 0.95],
+    [0.58 * height, base * 0.89], [0.82 * height, (base + top) / 2 - 0.02], [0.85 * height, top], [height, top * 0.97],
+  ];
+  const bands = ['#d6cbc4', '#e4d9d0', '#f2e8de', '#c4b6ae', '#e8dcd2', '#ffffff', '#d4c6bc', '#f4eadf', '#fff8f0'];
+  const random = seededRandom(64);
+  const bumps = Array.from({ length: sides }, () => 0.84 + random() * 0.32);
+  const point = (ring: number, i: number): [number, number, number] => {
+    const [y, r] = rings[ring];
+    const a = ((i % sides) / sides) * Math.PI * 2;
+    const radius = r * bumps[i % sides];
+    return [Math.cos(a) * radius, y, Math.sin(a) * radius * 0.86];
+  };
+  const position: number[] = [];
+  const colors: number[] = [];
+  const color = new Color();
+  const triangle = (a: number[], b: number[], c: number[], band: string) => {
+    position.push(...a, ...b, ...c);
+    color.set(band);
+    for (let k = 0; k < 3; k++) colors.push(color.r, color.g, color.b);
+  };
+  for (let ring = 0; ring < rings.length - 1; ring++) {
+    for (let i = 0; i < sides; i++) {
+      const [a, b, c, d] = [point(ring, i), point(ring, i + 1), point(ring + 1, i), point(ring + 1, i + 1)];
+      triangle(a, c, b, bands[ring]);
+      triangle(b, c, d, bands[ring]);
+    }
+  }
+  const last = rings.length - 1;
+  for (let i = 0; i < sides; i++) triangle([0, rings[last][0] + 0.02, 0], point(last, i + 1), point(last, i), bands[last]);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function blob(radius: number, squash: number, detail: number, rough: number, seed: number): BufferGeometry {
   const shape = wobble(new IcosahedronGeometry(radius, detail), rough, seed);
   return shade(shape.scale(1, squash / 0.5, 0.85).translate(0, squash * 0.45, 0), '#b4b0aa', '#ffffff');
@@ -139,8 +219,8 @@ function flower(): BufferGeometry {
     const a = (i / 3) * Math.PI * 2;
     stem.blade(Math.cos(a), Math.sin(a), 0.01, 0.015, 0.01, 0.34);
   }
-  const petals = new ConeGeometry(0.085, 0.05, 6, 1, true).rotateX(Math.PI).translate(0, 0.36, 0);
-  const heart = new IcosahedronGeometry(0.032, 0).translate(0, 0.375, 0);
+  const petals = new ConeGeometry(0.13, 0.045, 6, 1, true).translate(0, 0.35, 0);
+  const heart = new IcosahedronGeometry(0.04, 0).translate(0, 0.375, 0);
   return mergeGeometries([stem.build('#8c9c78', '#a5b488'), shade(petals, '#ececec', '#ffffff'), shade(heart, '#ffe0a0', '#ffe9b8')]);
 }
 

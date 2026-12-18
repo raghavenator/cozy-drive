@@ -1,11 +1,11 @@
 import {
-  Color, type DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
+  Color, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping,
   ShaderMaterial, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { AuroraConfig } from '../environments/types';
 import { auroraLight, auroraMapGlsl } from './auroraLight';
-import { createNoiseTexture } from './noiseTexture';
+import { skyNoise } from './noiseTexture';
 
 /** Redraws per second. The aurora moves slowly, so this saves a lot of work. */
 const RATE = 30;
@@ -18,11 +18,12 @@ const RATE = 30;
  * stack gives tall folded sheets, sharp at the bottom and fading upward.
  */
 export class AuroraMap {
-  private readonly noise: DataTexture = createNoiseTexture();
   private readonly target: WebGLRenderTarget;
   private readonly material: ShaderMaterial;
   private readonly quad: FullScreenQuad;
   private lastDraw = -1;
+  /** 0..1, fades the whole display for daytime. */
+  strength = 1;
 
   constructor(readonly config: AuroraConfig, size: { width: number; height: number; slices: number }) {
     this.target = new WebGLRenderTarget(size.width, size.height, {
@@ -34,7 +35,7 @@ export class AuroraMap {
       depthWrite: false,
       defines: { SLICES: size.slices },
       uniforms: {
-        uNoise: { value: this.noise },
+        uNoise: { value: skyNoise() },
         uTime: { value: 0 },
         uLow: { value: new Color() },
         uMid: { value: new Color() },
@@ -145,6 +146,11 @@ export class AuroraMap {
 
   update(renderer: WebGLRenderer, time: number): void {
     if (time - this.lastDraw < 1 / RATE && time >= this.lastDraw) return;
+    const { uBrightness } = this.material.uniforms;
+    const brightness = this.config.brightness * this.strength;
+    // Already drawn black, so there is nothing to do until night.
+    if (brightness < 0.005 && uBrightness.value === 0) return;
+    uBrightness.value = brightness < 0.005 ? 0 : brightness;
     this.lastDraw = time;
     this.material.uniforms.uTime.value = time * this.config.speed + 40;
     const previous = renderer.getRenderTarget();
@@ -155,7 +161,6 @@ export class AuroraMap {
 
   dispose(): void {
     this.target.dispose();
-    this.noise.dispose();
     this.material.dispose();
     this.quad.dispose();
   }

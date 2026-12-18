@@ -24,6 +24,7 @@ export const hatchback: VehicleConfig = {
     response: 13,
     handbrakeGrip: 0.36,
     handbrakeBraking: 4.5,
+    allTerrain: 0,
   },
   steering: {
     maxAngle: 33,
@@ -54,6 +55,9 @@ export const hatchback: VehicleConfig = {
     headlight: { y: 0.66, x: 0.56, radius: 0.135 },
     taillight: { y: 0.74, x: 0.62, width: 0.2, height: 0.24 },
     roofRack: true,
+    spareWheel: false,
+    bed: null,
+    archTrims: false,
     hoodCamera: [0, 1.18, 1.05],
   },
   colors: {

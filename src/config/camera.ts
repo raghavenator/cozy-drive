@@ -37,6 +37,17 @@ export const cameraConfig = {
     ease: 0.55,
     fov: 44,
   },
+  /** Behind the title screen. Angles in radians, from the car's nose. */
+  title: {
+    distance: 9.5,
+    height: 1.7,
+    lookHeight: 1,
+    angle: 0.72,
+    sway: 0.3,
+    speed: 0.13,
+    shift: 0.24,
+    fov: 44,
+  },
   /** Speed (m/s) at which the speed effects are at full strength. */
   speedRef: 32,
   fovFollow: 2.2,

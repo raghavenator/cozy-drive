@@ -2,8 +2,13 @@ import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RG
 import { lerp } from '../core/math';
 import { seededRandom } from '../core/random';
 
+let shared: DataTexture | null = null;
+
+/** One noise texture for everything in the sky, made once and kept. */
+export const skyNoise = (): DataTexture => (shared ??= createNoiseTexture());
+
 /** Tiling cloud noise (fbm) with four independent channels, averaging 0.5. */
-export function createNoiseTexture(size = 512, cells = 8, octaves = 5): DataTexture {
+function createNoiseTexture(size = 512, cells = 8, octaves = 5): DataTexture {
   const data = new Uint16Array(size * size * 4);
   for (let channel = 0; channel < 4; channel++) {
     const random = seededRandom(101 + channel * 77);

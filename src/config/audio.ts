@@ -17,6 +17,7 @@ export const audioConfig = {
   },
   tyres: { level: 0.3 },
   wind: { level: 0.34 },
+  nature: { waves: 0.4, birds: 0.1, gulls: 0.05, crickets: 0.03, rain: 0.16 },
   music: {
     level: 0.5,
     /** Seconds per chord. */

@@ -10,12 +10,19 @@ export interface Settings {
   muted: boolean;
   /** Tilt-shift blur that makes the world look like a model. */
   miniature: boolean;
+  /** Let the time of day drift slowly. */
+  dayNight: boolean;
+  rain: boolean;
+  /** Last choices, by id. */
+  environment: string;
+  vehicle: string;
 }
 
 const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
+  dayNight: false, rain: false, environment: '', vehicle: '',
 };
 
 /** Player choices, remembered between visits. */

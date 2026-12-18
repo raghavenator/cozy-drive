@@ -20,7 +20,7 @@ export const surfaces: Record<SurfaceId, SurfaceConfig> = {
   grass: {
     grip: 1, drag: 0.1,
     spray: { color: '#b5a67c', amount: 0.25 },
-    track: { color: '#8f8a68', strength: 0.5, fade: 14 },
+    track: { color: '#9c9878', strength: 0.4, fade: 14 },
     sound: { tone: 520, level: 0.5, crunch: 0.15 },
   },
   gravel: {

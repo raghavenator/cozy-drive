@@ -1,11 +1,15 @@
 import { qualityPresets, type QualityId } from '../config/quality';
 import { saveSettings, settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
+import type { VehicleConfig } from '../vehicle/types';
 
 export interface PauseMenuHooks {
   environments: EnvironmentConfig[];
   onOpenChange(open: boolean): void;
+  vehicles: VehicleConfig[];
   onEnvironment(env: EnvironmentConfig): void;
+  onVehicle(vehicle: VehicleConfig): void;
+  onTitle(): void;
   onRestart(): void;
   onSettings(): void;
 }
@@ -35,21 +39,30 @@ export class PauseMenu {
         <div class="row">
           <button data-action="resume" class="primary">Resume</button>
           <button data-action="restart">Back to the start</button>
+          <button data-action="title">Title screen</button>
         </div>
+        <div class="columns"><div>
         <h2>Where to drive</h2>
         <div class="row">${hooks.environments.map((e) => `<button data-env="${e.id}">${e.name}</button>`).join('')}</div>
+        <h2>Car</h2>
+        <div class="row">${hooks.vehicles.map((v) => `<button data-vehicle="${v.id}">${v.name}</button>`).join('')}</div>
+        <h2>Sky</h2>
+        <label>Day and night<input type="checkbox" data-check="dayNight"></label>
+        <label data-rain>Soft rain<input type="checkbox" data-check="rain"></label>
+        </div><div>
         <h2>Sound</h2>
         ${VOLUMES.map(([key, label]) => `<label>${label}<input type="range" min="0" max="1" step="0.01" data-volume="${key}"></label>`).join('')}
         <label>Mute<input type="checkbox" data-check="muted"></label>
         <h2>Graphics</h2>
         <div class="row">${Object.keys(qualityPresets).map((q) => `<button data-quality="${q}">${q[0].toUpperCase()}${q.slice(1)}</button>`).join('')}</div>
         <label>Miniature blur<input type="checkbox" data-check="miniature"></label>
+        </div></div>
       </div>`;
     parent.append(this.button, this.root);
 
     this.root.addEventListener('click', (e) => this.click(e.target as HTMLElement));
     this.root.addEventListener('input', (e) => this.change(e.target as HTMLInputElement));
-    this.refresh('');
+    this.refresh();
   }
 
   setOpen(open: boolean): void {
@@ -69,7 +82,7 @@ export class PauseMenu {
   }
 
   /** Match the controls to the current settings. */
-  refresh(environment: string): void {
+  refresh(env?: EnvironmentConfig, vehicle?: VehicleConfig): void {
     for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-volume]')) {
       input.value = String(settings[input.dataset.volume as 'master']);
     }
@@ -79,18 +92,25 @@ export class PauseMenu {
     for (const b of this.root.querySelectorAll<HTMLElement>('[data-quality]')) {
       b.setAttribute('aria-pressed', String(b.dataset.quality === settings.quality));
     }
-    if (!environment) return;
-    for (const b of this.root.querySelectorAll<HTMLElement>('[data-env]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.env === environment));
+    if (!env || !vehicle) return;
+    for (const b of this.root.querySelectorAll<HTMLElement>('[data-env], [data-vehicle]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.env === env.id || b.dataset.vehicle === vehicle.id));
     }
+    this.root.querySelector<HTMLElement>('[data-rain]')!.hidden = !env.canRain;
   }
 
   private click(target: HTMLElement): void {
-    const { action, env, quality } = target.dataset;
+    const { action, env, vehicle, quality } = target.dataset;
     if (target === this.root || action === 'resume') this.setOpen(false);
     else if (action === 'restart') {
       this.setOpen(false);
       this.hooks.onRestart();
+    } else if (action === 'title') {
+      this.setOpen(false);
+      this.hooks.onTitle();
+    } else if (vehicle) {
+      this.setOpen(false);
+      this.hooks.onVehicle(this.hooks.vehicles.find((v) => v.id === vehicle)!);
     } else if (env) {
       this.setOpen(false);
       this.hooks.onEnvironment(this.hooks.environments.find((e) => e.id === env)!);
@@ -108,7 +128,7 @@ export class PauseMenu {
 
   private commit(): void {
     saveSettings();
-    this.refresh('');
+    this.refresh();
     this.hooks.onSettings();
   }
 }
