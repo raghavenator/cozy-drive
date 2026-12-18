@@ -1,0 +1,105 @@
+:root {
+  --cream: #fff6e6;
+  --ink: rgba(58, 46, 40, 0.62);
+  font-family: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #f3dcc0;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--cream);
+  transition: opacity 0.5s ease;
+}
+
+#ui.hidden {
+  opacity: 0;
+}
+
+#ui > * {
+  position: absolute;
+  transition: opacity 1.2s ease;
+}
+
+.faded {
+  opacity: 0;
+}
+
+.hud-speed {
+  right: 28px;
+  bottom: 24px;
+  min-width: 74px;
+  padding: 10px 18px 11px;
+  border-radius: 22px;
+  background: var(--ink);
+  text-align: center;
+  line-height: 1;
+}
+
+.hud-speed b {
+  display: block;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-speed small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.hud-hints {
+  left: 28px;
+  bottom: 24px;
+  max-width: calc(100% - 200px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 11px 18px;
+  border-radius: 22px;
+  background: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.hud-hints span {
+  white-space: nowrap;
+}
+
+.hud-hints kbd {
+  margin-right: 7px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(255, 246, 230, 0.2);
+  font: inherit;
+  font-weight: 700;
+}
+
+.hud-message {
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border-radius: 24px;
+  background: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
