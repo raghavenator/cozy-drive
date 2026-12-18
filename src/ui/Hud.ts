@@ -6,7 +6,7 @@ const HINTS: [keys: string, label: string][] = [
   ['H', 'headlights'],
   ['P', 'photo'],
   ['M', 'mute'],
-  ['`', 'tuning'],
+  ['Esc', 'menu'],
 ];
 
 /** Speedometer and soft on-screen hints. Fades away when there is nothing to say. */

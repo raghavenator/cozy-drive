@@ -1,6 +1,6 @@
 import type { EnvironmentConfig } from './types';
 
-/** Stand-in scenery for Phase 2. The Northern Lights Tundra follows in Phase 3. */
+/** Soft golden hills. The first landscape, built in Phase 2. */
 export const greenHills: EnvironmentConfig = {
   id: 'green-hills',
   name: 'Green Hills',
@@ -12,6 +12,7 @@ export const greenHills: EnvironmentConfig = {
       { size: 46, height: 0.8 },
       { size: 11, height: 0.07 },
     ],
+    lakes: [],
     goalHill: { size: 240, height: 24 },
     surface: 'grass',
     colorLow: '#9db07c',
@@ -26,6 +27,7 @@ export const greenHills: EnvironmentConfig = {
     color: '#d3b48a',
     rutColor: '#b08f68',
   },
+  snowy: false,
   plants: [
     { kind: 'pine', density: 34, scale: [0.8, 1.6], tints: ['#7f9f80', '#8fae84', '#6f9285'], clumping: 0.95, trailGap: 8, solid: 0.35, sway: 0.5 },
     { kind: 'roundTree', density: 9, scale: [0.8, 1.35], tints: ['#b3c27c', '#d9b873', '#e0a271', '#a3bd7f'], clumping: 0.6, trailGap: 8, solid: 0.4, sway: 0.6 },
@@ -35,8 +37,12 @@ export const greenHills: EnvironmentConfig = {
     { kind: 'flower', density: 420, scale: [1, 1.8], tints: ['#fff3dd', '#f2c46d', '#e89a8b', '#b7a3d6'], clumping: 0.9, trailGap: 3.8, solid: 0, sway: 1.2 },
   ],
   wind: 1,
+  headlights: false,
+  framing: { height: 0, lookHeight: 0 },
+  grade: { bloom: 0.45, bloomThreshold: 0.85, vignette: 0.32, warmth: 0.05, saturation: 0.06, contrast: 0.03, grain: 0.05 },
+  ambience: { wind: 0.35, windTone: 520 },
   markerColor: '#ffb84a',
-  day: {
+  lighting: {
     sunDirection: [0.6, 0.62, -0.5],
     skyTop: '#7fb0c9',
     skyHorizon: '#f3dcc0',
@@ -47,7 +53,7 @@ export const greenHills: EnvironmentConfig = {
     ambientIntensity: 2.3,
     fogDensity: 0.0016,
   },
-  night: {
+  nightLighting: {
     sunDirection: [0.5, 0.7, 0.4],
     skyTop: '#141d38',
     skyHorizon: '#34456a',

@@ -21,16 +21,16 @@ export class World {
   private readonly landmarkSolids: Solid[] = [];
   private cell = '';
 
-  constructor(readonly env: EnvironmentConfig, readonly seed: number) {
+  constructor(readonly env: EnvironmentConfig, readonly seed: number, density = 1) {
     this.terrain = new Terrain(env, seed);
     const { goal, ground } = this.terrain;
     this.goal = new Vector3(goal.x, ground.heightAt(goal.x, goal.z), goal.z);
     this.chunks = new TerrainChunks(this.terrain);
-    this.foliage = new Foliage(this.terrain);
+    this.foliage = new Foliage(this.terrain, density);
     this.marker = new GoalMarker(env.markerColor);
     this.marker.group.position.copy(this.goal);
 
-    this.landmarks = [createCabin(), createLookout()];
+    this.landmarks = [createCabin(env.snowy), createLookout(env.snowy)];
     this.place(this.landmarks[0], -9.5, 1);
     this.lookout = this.place(this.landmarks[1], goal.x + 11, goal.z + 9);
     this.group.add(this.chunks.group, this.foliage.group, this.marker.group);

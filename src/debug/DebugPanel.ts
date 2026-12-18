@@ -12,7 +12,7 @@ export interface DebugHooks {
   goHome(): void;
   nearGoal(): void;
   rebuild(): void;
-  setFog(density: number): void;
+  applyLook(): void;
   env: EnvironmentConfig;
 }
 
@@ -64,12 +64,12 @@ export class DebugPanel {
     camera.add(c, 'fovAtSpeed', 30, 110);
 
     const grip = gui.addFolder('Surface grip').close();
-    grip.add(surfaces.grass, 'grip', 0.1, 1.5).name('grass');
-    grip.add(surfaces.gravel, 'grip', 0.1, 1.5).name('trail');
+    for (const [name, surface] of Object.entries(surfaces)) grip.add(surface, 'grip', 0.1, 1.5).name(name);
 
     const land = gui.addFolder('World').close();
-    const { terrain, trail, day } = hooks.env;
-    land.add(day, 'fogDensity', 0.0003, 0.006, 0.0001).onChange((v: number) => hooks.setFog(v));
+    const { terrain, trail, framing } = hooks.env;
+    land.add(framing, 'height', -4, 6).name('camera height +');
+    land.add(framing, 'lookHeight', -2, 8).name('camera look up +');
     land.add(hooks.env, 'wind', 0, 3);
     // These reshape the land, so they rebuild it when you let go.
     const rebuild = () => hooks.rebuild();
@@ -79,8 +79,10 @@ export class DebugPanel {
     land.add(trail, 'wander', 0, 300).name('trail wander').onFinishChange(rebuild);
     land.add(trail, 'length', 600, 4000, 50).name('trail length').onFinishChange(rebuild);
 
-    const scene = { night: false };
-    gui.add(scene, 'night').name('Night').onChange((on: boolean) => hooks.setNight(on));
+    this.addLook(hooks);
+    if (hooks.env.nightLighting) {
+      gui.add({ night: false }, 'night').name('Night').onChange((on: boolean) => hooks.setNight(on));
+    }
     gui.add({ home: () => hooks.goHome() }, 'home').name('Back to start');
     gui.add({ goal: () => hooks.nearGoal() }, 'goal').name('Skip to near the destination');
     gui.add({ copy: () => void this.copyConfig() }, 'copy').name('Copy settings as JSON');
@@ -89,6 +91,52 @@ export class DebugPanel {
     // Hand the keyboard back to the car after typing a value.
     gui.onFinishChange(() => (document.activeElement as HTMLElement | null)?.blur());
     gui.hide();
+  }
+
+  /** Colours, light, aurora and the finished picture. */
+  private addLook({ env, applyLook }: DebugHooks): void {
+    const light = this.gui.addFolder('Sky and light').close();
+    const l = env.lighting;
+    for (const key of ['skyTop', 'skyHorizon', 'sun', 'ambientSky', 'ambientGround'] as const) light.addColor(l, key);
+    light.add(l, 'sunIntensity', 0, 6);
+    light.add(l, 'ambientIntensity', 0, 4);
+    light.add(l, 'fogDensity', 0.0003, 0.006, 0.0001);
+    light.onChange(applyLook);
+
+    if (env.aurora) {
+      const aurora = this.gui.addFolder('Aurora').close();
+      const a = env.aurora;
+      for (const key of ['low', 'mid', 'high'] as const) aurora.addColor(a, key);
+      aurora.add(a, 'brightness', 0, 3);
+      aurora.add(a, 'coverage', 0, 1);
+      aurora.add(a, 'width', 0.3, 3);
+      aurora.add(a, 'height', 0.3, 2.5);
+      aurora.add(a, 'folds', 0, 2.5);
+      aurora.add(a, 'streaks', 0, 1);
+      aurora.add(a, 'speed', 0, 5);
+      aurora.add(a, 'snowGlow', 0, 3);
+      aurora.add(a, 'iceGlow', 0, 3);
+      aurora.onChange(applyLook);
+    }
+
+    const picture = this.gui.addFolder('Picture').close();
+    const g = env.grade;
+    picture.add(g, 'bloom', 0, 3);
+    picture.add(g, 'bloomThreshold', 0, 1.5);
+    picture.add(g, 'vignette', 0, 1);
+    picture.add(g, 'warmth', -0.3, 0.3);
+    picture.add(g, 'saturation', -1, 1);
+    picture.add(g, 'contrast', -0.3, 0.5);
+    picture.add(g, 'grain', 0, 0.5);
+    picture.onChange(applyLook);
+  }
+
+  dispose(): void {
+    this.gui.destroy();
+  }
+
+  get isVisible(): boolean {
+    return this.visible;
   }
 
   toggle(): void {

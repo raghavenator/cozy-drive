@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh,
-  MeshStandardMaterial, PointLight, Quaternion, Shape, ExtrudeGeometry, Vector3,
+  MeshStandardMaterial, PointLight, Quaternion, Shape, ExtrudeGeometry, SphereGeometry, Vector3,
 } from 'three';
 import type { Solid } from './Foliage';
 
@@ -34,13 +34,15 @@ function builder(group: Group) {
 
 const warmGlass = () => material('#ffdf9e', { emissive: '#ffb757', emissiveIntensity: 0.9 });
 
+const SNOW = '#e9f0fb';
+
 /** Point A: a small log cabin. The front door faces +X. */
-export function createCabin(): Landmark {
+export function createCabin(snowy: boolean): Landmark {
   const group = new Group();
   const { add, beam } = builder(group);
   const logs = material('#b98a63');
   const darkLogs = material('#946a4c');
-  const roof = material('#7c8f86');
+  const roof = material(snowy ? SNOW : '#7c8f86');
   const stone = material('#b0a79b');
   const cream = material('#f4e6cd');
 
@@ -67,6 +69,15 @@ export function createCabin(): Landmark {
     add(new BoxGeometry(0.12, 1.05, 1.15), cream, 2.2, 1.75, z);
     add(new BoxGeometry(0.14, 0.85, 0.95), warmGlass(), 2.21, 1.75, z);
   }
+  const smoke = Array.from({ length: 6 }, () => {
+    const puff = add(new SphereGeometry(0.42, 14, 10), material('#cdd6e6', { transparent: true, depthWrite: false, flatShading: false }));
+    puff.castShadow = puff.receiveShadow = false;
+    return puff;
+  });
+  const lamp = new PointLight('#ffbe73', 14, 15, 1.6);
+  lamp.position.set(3.4, 2.3, 0.2);
+  group.add(lamp);
+
   // Porch
   add(new BoxGeometry(1.9, 0.18, 6), logs, 3.3, 0.28, 0);
   for (const z of [-2.7, 2.7]) beam(new Vector3(4.05, 0.3, z), new Vector3(4.05, 2.65, z), 0.16, darkLogs);
@@ -76,17 +87,25 @@ export function createCabin(): Landmark {
   return {
     group,
     solids: [-2, 0, 2].map((z) => ({ x: 0.4, z, radius: 2.5 })),
-    update: () => {},
+    update(time) {
+      smoke.forEach((puff, i) => {
+        const age = (time * 0.11 + i / smoke.length) % 1;
+        puff.position.set(-0.9 + age * age * 2.6 + Math.sin(time * 0.6 + i) * 0.15, 5.7 + age * 5.2, -1.7 + age * 0.8);
+        puff.scale.setScalar(0.45 + age * 2);
+        puff.material.opacity = 0.13 * Math.sin(Math.PI * Math.min(age * 1.15, 1));
+      });
+    },
   };
 }
 
 /** Point B: a tall fire lookout with lit windows and a campfire beside it. */
-export function createLookout(): Landmark {
+export function createLookout(snowy: boolean): Landmark {
   const group = new Group();
   const { add, beam } = builder(group);
   const wood = material('#a87b58');
   const darkWood = material('#86604a');
   const roof = material('#c8684c');
+  const roofTop = snowy ? material(SNOW) : roof;
   const cream = material('#f4e6cd');
   const top = 13;
   const foot = 2.7;
@@ -122,7 +141,7 @@ export function createLookout(): Landmark {
   for (const a of [0, 1, 2, 3]) {
     add(new BoxGeometry(0.12, 1.3, 0.12), cream, a < 2 ? (a ? 1.88 : -1.88) : 0, top + 1.8, a < 2 ? 0 : (a === 2 ? 1.88 : -1.88));
   }
-  add(new ConeGeometry(4, 1.9, 4).rotateY(Math.PI / 4), roof, 0, top + 3.4, 0);
+  add(new ConeGeometry(4, 1.9, 4).rotateY(Math.PI / 4), roofTop, 0, top + 3.4, 0);
   add(new CylinderGeometry(0.05, 0.05, 1.8, 6), cream, 0, top + 5, 0);
   const flag = add(new BoxGeometry(1.1, 0.55, 0.04).translate(0.55, 0, 0), roof, 0, top + 5.55, 0);
 

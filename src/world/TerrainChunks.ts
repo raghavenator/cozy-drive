@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { clamp, smoothstep } from '../core/math';
 import { seededRandom } from '../core/random';
+import { auroraLight, auroraMapGlsl } from '../sky/auroraLight';
 import type { RouteSample } from './Route';
 import type { Terrain } from './Terrain';
 
@@ -115,7 +116,7 @@ export class TerrainChunks {
     const normal = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
-    const trail = new Float32Array(count * 2);
+    const trail = new Float32Array(count * 3);
     const skirt = cell * 0.8 + 0.5;
     const n = new Vector3();
     for (let j = 0; j < side; j++) {
@@ -143,8 +144,9 @@ export class TerrainChunks {
         uv[k * 2] = wx / 20;
         uv[k * 2 + 1] = wz / 20;
         terrain.route.sample(wx, wz, this.sample);
-        trail[k * 2] = this.sample.side;
-        trail[k * 2 + 1] = this.sample.past;
+        trail[k * 3] = this.sample.side;
+        trail[k * 3 + 1] = this.sample.past;
+        trail[k * 3 + 2] = terrain.hasLakes ? terrain.iceDepth(wx, wz) : -10;
       }
     }
 
@@ -153,7 +155,7 @@ export class TerrainChunks {
     geometry.setAttribute('normal', new BufferAttribute(normal, 3));
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.setAttribute('uv', new BufferAttribute(uv, 2));
-    geometry.setAttribute('trail', new BufferAttribute(trail, 2));
+    geometry.setAttribute('trail', new BufferAttribute(trail, 3));
     geometry.setIndex(this.indices[lod]);
     const half = CHUNK_SIZE / 2;
     geometry.boundingSphere = new Sphere(
@@ -177,43 +179,104 @@ function gridIndex(quads: number): BufferAttribute {
   return new BufferAttribute(index, 1);
 }
 
-/** Vertex-coloured ground. The trail is drawn per pixel, so it stays crisp on coarse chunks. */
+/** Vertex-coloured ground. The trail and lake ice are drawn per pixel, so they stay crisp on coarse chunks. */
 function groundMaterial(terrain: Terrain): MeshStandardMaterial {
-  const { trail } = terrain.env;
+  const { trail, snowy } = terrain.env;
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, map: mottledTexture() });
   material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, auroraLight);
     shader.uniforms.uTrailColor = { value: new Color(trail.color) };
     shader.uniforms.uRutColor = { value: new Color(trail.rutColor) };
     shader.uniforms.uHalfWidth = { value: trail.halfWidth };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec2 trail;
-        varying vec2 vTrail;
-        varying vec2 vGround;`)
+        attribute vec3 trail;
+        varying vec3 vTrail;
+        varying vec3 vGround;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTrail = trail;
-        vGround = (modelMatrix * vec4(position, 1.0)).xz;`);
+        vGround = (modelMatrix * vec4(position, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform vec3 uTrailColor;
         uniform vec3 uRutColor;
         uniform float uHalfWidth;
-        varying vec2 vTrail;
-        varying vec2 vGround;`)
+        uniform sampler2D uAuroraMap;
+        uniform float uSnowGlow;
+        uniform float uIceGlow;
+        varying vec3 vTrail;
+        varying vec3 vGround;
+        ${auroraMapGlsl}
+        float hash(vec2 p) {
+          vec3 q = fract(vec3(p.xyx) * 0.1031);
+          q += dot(q, q.yzx + 33.33);
+          return fract((q.x + q.y) * q.z);
+        }
+        float smoothNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+        }
+        /** Thin dark lines where a noise field crosses its middle. */
+        float cracks(vec2 p, float width) {
+          p += 1.6 * vec2(smoothNoise(p * 0.6), smoothNoise(p * 0.6 + 17.0));
+          float n = abs(smoothNoise(p) - 0.5);
+          return 1.0 - smoothstep(0.0, width, n);
+        }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        float iceAmount = 0.0;
         {
           float d = length(vec2(vTrail.x, max(vTrail.y, 0.0)));
-          float wobble = 0.3 * sin(vGround.x * 0.9 + sin(vGround.y * 0.7) * 1.5)
-                       + 0.2 * sin(vGround.y * 1.7 + vGround.x * 0.6);
+          float wobble = 0.3 * sin(vGround.x * 0.9 + sin(vGround.z * 0.7) * 1.5)
+                       + 0.2 * sin(vGround.z * 1.7 + vGround.x * 0.6);
           float dirt = 1.0 - smoothstep(uHalfWidth - 0.7, uHalfWidth + 0.5, d + wobble);
           float along = step(vTrail.y, 0.0);
           float middle = along * 0.55 * (1.0 - smoothstep(0.1, 0.55, abs(vTrail.x) + wobble * 0.6));
           float rut = along * exp(-pow((abs(vTrail.x + wobble * 0.12) - 0.95) / 0.34, 2.0));
           vec3 grain = texture2D(map, vMapUv * 2.0).rgb;
           vec3 soil = mix(uTrailColor, uRutColor, rut * 0.75) * grain;
+
+          // Lake ice: dark and clear in the middle, with wind-blown snow patches.
+          float range = distance(vGround, cameraPosition);
+          float shore = vTrail.z + 0.12 * wobble;
+          float drift = smoothNoise(vGround.xz * vec2(0.07, 0.035) + 8.0) * 0.65
+                      + smoothNoise(vGround.xz * vec2(0.22, 0.1)) * 0.35;
+          iceAmount = smoothstep(0.0, 0.35, shore) * (1.0 - smoothstep(0.56, 0.7, drift));
+          float fine = 1.0 - smoothstep(20.0, 110.0, range);
+          float crack = max(cracks(vGround.xz * 0.11, 0.012), fine * 0.6 * cracks(vGround.xz * 0.37 + 5.0, 0.016));
+          vec3 ice = mix(vec3(0.028, 0.075, 0.125), vec3(0.09, 0.17, 0.24), smoothNoise(vGround.xz * 0.05));
+          ice = mix(ice, vec3(0.42, 0.56, 0.7), crack * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ice, iceAmount);
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, dirt * (1.0 - middle));
+          iceAmount *= 1.0 - dirt;
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.16, iceAmount);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          // Light from the aurora: a soft wash on snow, a blurred mirror on ice.
+          vec3 toEye = normalize(cameraPosition - vGround);
+          vec3 up = inverseTransformDirection(normal, viewMatrix);
+          vec3 flatUp = normalize(mix(up, vec3(0.0, 1.0, 0.0), iceAmount * 0.92));
+          vec3 bounce = reflect(-toEye, flatUp);
+          bounce.y = max(bounce.y, 0.03);
+          float facing = pow(1.0 - clamp(dot(toEye, flatUp), 0.0, 1.0), 2.5);
+          vec2 sky = auroraUv(normalize(bounce));
+          vec3 wash = textureLod(uAuroraMap, auroraUv(normalize(up + vec3(0.0, 0.15, 0.55))), 6.0).rgb;
+          vec3 sheen = textureLod(uAuroraMap, sky, 5.0).rgb;
+          totalEmissiveRadiance += diffuseColor.rgb * (wash * 0.55 + sheen * 0.35 * facing) * uSnowGlow * (1.0 - iceAmount);
+          vec3 mirror = textureLod(uAuroraMap, sky, 1.5).rgb * 0.7 + textureLod(uAuroraMap, sky, 4.0).rgb * 0.5;
+          totalEmissiveRadiance += mirror * (0.22 + 0.78 * facing) * uIceGlow * iceAmount;
+          ${snowy ? `
+          // Glitter: a few grains catch the light, changing as the view moves.
+          float near = 1.0 - smoothstep(9.0, 34.0, distance(vGround, cameraPosition));
+          vec2 grainCell = floor(vGround.xz * 48.0);
+          float glint = hash(grainCell + floor(dot(toEye, vec3(37.0, 11.0, 29.0))));
+          totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * step(0.998, glint) * near * (1.0 - iceAmount) * 0.7;` : ''}
         }`);
   };
+  material.customProgramCacheKey = () => `ground-${snowy}`;
   return material;
 }
 

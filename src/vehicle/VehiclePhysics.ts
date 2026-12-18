@@ -21,6 +21,9 @@ export interface WheelState {
   /** Sideways sliding speed in m/s. Drives dust, tracks and tyre sound later. */
   slip: number;
   surface: SurfaceId;
+  /** Where the tyre meets the ground, and which way that ground faces. */
+  readonly contact: Vector3;
+  readonly normal: Vector3;
 }
 
 interface ResetMove {
@@ -65,6 +68,8 @@ export class VehiclePhysics {
     spinRate: 0,
     slip: 0,
     surface: 'grass' as SurfaceId,
+    contact: new Vector3(),
+    normal: new Vector3(0, 1, 0),
   }));
 
   /** Signed m/s along the car's nose. */
@@ -315,6 +320,8 @@ export class VehiclePhysics {
     const normal = this.hit.normal;
     this.groundNormal.add(normal);
     w.surface = this.hit.surface;
+    w.contact.copy(this.hit.point);
+    w.normal.copy(normal);
     const surface = surfaces[w.surface];
 
     const length = this.hit.distance - lift - shape.wheelRadius;

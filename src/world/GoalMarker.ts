@@ -40,7 +40,7 @@ export class GoalMarker {
 
     this.column = new Mesh(
       new CylinderGeometry(1.6, 1.6, 90, 32, 1, true).translate(0, 45, 0),
-      create('a = pow(1.0 - vUv.y, 1.6) * vFacing * vFacing * (0.66 + 0.08 * sin(uTime * 1.4 - vUv.y * 9.0));'),
+      create('a = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6) * vFacing * vFacing * (0.66 + 0.08 * sin(uTime * 1.4 - vUv.y * 9.0));'),
     );
     this.ring = new Mesh(
       new RingGeometry(0.2, 6, 64).rotateX(-Math.PI / 2).translate(0, 0.12, 0),

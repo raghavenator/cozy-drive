@@ -38,7 +38,7 @@ describe.each(environments)('$id', (env) => {
         steepest = Math.max(steepest, Math.abs(t.heightAt(x + 0.5, z) - t.heightAt(x, z)) / 0.5);
       }
     }
-    expect(steepest).toBeLessThan(1.6);
+    expect(steepest).toBeLessThan(0.95);
   });
 
   it.each(SEEDS)('seed %i: every car can follow the trail from A to B', (seed) => {
@@ -54,7 +54,8 @@ describe.each(environments)('$id', (env) => {
         const z = car.position.z + 12 + car.forwardSpeed * 0.6;
         const want = Math.atan2(t.route.xAt(z) - car.position.x, z - car.position.z);
         const error = wrapAngle(want - Math.atan2(car.forward.x, car.forward.z));
-        const pedal = car.forwardSpeed < 22 ? 1 : 0;
+        // Ease off for bends, as a person would.
+        const pedal = car.forwardSpeed < 22 - 24 * Math.min(Math.abs(error), 0.5) ? 1 : 0;
         input.update({ pedal, steer: clamp(-error * 3, -1, 1), handbrake: 0 }, car.forwardSpeed, DT);
         car.step(DT, input);
         time += DT;

@@ -12,6 +12,9 @@ import type { PlantKind } from '../environments/types';
 export function plantGeometry(kind: PlantKind, detailed: boolean): BufferGeometry {
   switch (kind) {
     case 'pine': return pine(detailed);
+    case 'snowPine': return snowPine(detailed);
+    case 'bareTree': return bareTree(detailed);
+    case 'snowRock': return dustWithSnow(blob(0.85, 0.35, detailed ? 1 : 0, 0.3, 11));
     case 'roundTree': return roundTree(detailed);
     case 'bush': return blob(0.75, 0.55, detailed ? 1 : 0, 0.35, 5);
     case 'rock': return blob(0.85, 0.35, detailed ? 1 : 0, 0.3, 11);
@@ -48,6 +51,43 @@ function pine(detailed: boolean): BufferGeometry {
     parts.push(shade(cone, '#b4c0b8', '#ffffff'));
   });
   return mergeGeometries(parts);
+}
+
+/** A pine with a thick cap of snow on every tier. */
+function snowPine(detailed: boolean): BufferGeometry {
+  const sides = detailed ? 9 : 6;
+  const parts = [shade(new CylinderGeometry(0.16, 0.24, 1.4, detailed ? 7 : 4, 1).translate(0, 0.6, 0), '#6d5a52', '#7a655a')];
+  const tiers = detailed
+    ? [[1.9, 2.6, 2.2], [1.5, 2.3, 3.7], [1.05, 2, 5.1], [0.6, 1.5, 6.4]]
+    : [[1.85, 4, 2.9], [1.2, 3.6, 5.3]];
+  tiers.forEach(([radius, height, y], i) => {
+    parts.push(shade(new ConeGeometry(radius, height, sides).rotateY(i * 0.7).translate(0, y, 0), '#35545a', '#4c7470'));
+    // The same cone, shorter and a little wider, sitting on the boughs.
+    const share = 0.66;
+    const cap = new ConeGeometry(radius * share + 0.07, height * share, sides, 1, true).rotateY(i * 0.7)
+      .translate(0, y + height * (1 - share) * 0.5 + 0.07, 0);
+    parts.push(shade(cap, '#dfe9f8', '#ffffff'));
+  });
+  return mergeGeometries(parts);
+}
+
+function bareTree(detailed: boolean): BufferGeometry {
+  const parts = [shade(new CylinderGeometry(0.05, 0.17, 4.4, detailed ? 6 : 4, 1).translate(0, 2.1, 0), '#9a949a', '#e8e6ec')];
+  const branches = detailed ? 8 : 4;
+  for (let i = 0; i < branches; i++) {
+    const length = 1.5 - i * (0.9 / branches);
+    const branch = new CylinderGeometry(0.015, 0.05, length, 4, 1).translate(0, length / 2, 0)
+      .rotateZ(0.85).rotateY(i * 2.4).translate(0, 1.7 + (i / branches) * 2.4, 0);
+    parts.push(shade(branch, '#8d8790', '#eef0f6'));
+  }
+  return mergeGeometries(parts);
+}
+
+/** White on faces that look up. */
+function dustWithSnow(geometry: BufferGeometry): BufferGeometry {
+  const { normal, color } = geometry.attributes;
+  for (let i = 0; i < normal.count; i++) if (normal.getY(i) > 0.45) color.setXYZ(i, 1.25, 1.3, 1.4);
+  return geometry;
 }
 
 function roundTree(detailed: boolean): BufferGeometry {

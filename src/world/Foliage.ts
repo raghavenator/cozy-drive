@@ -47,7 +47,7 @@ export class Foliage {
     uCoverFade: { value: COVER_FADE },
   };
 
-  constructor(private readonly terrain: Terrain) {
+  constructor(private readonly terrain: Terrain, private readonly density: number) {
     this.species = terrain.env.plants.map((plant, index) => {
       const cover = plant.kind === 'grass' || plant.kind === 'flower';
       const near = this.createMesh(plant, true, cover, cover ? COVER_REACH : DETAIL_REACH);
@@ -69,7 +69,8 @@ export class Foliage {
           const distance = Math.hypot(dx, dz);
           if (distance > reach) continue;
           const patch = this.patch(s, cx + dx, cz + dz);
-          if (s.cover || distance <= DETAIL_REACH) near = copyPatch(s.near, patch, near);
+          if (s.cover) near = copyPatch(s.near, patch, near, this.density);
+          else if (distance <= DETAIL_REACH) near = copyPatch(s.near, patch, near);
           else if (s.far) far = copyPatch(s.far, patch, far);
         }
       }
@@ -172,9 +173,12 @@ export class Foliage {
       if (chance > lerp(1, grove, plant.clumping)) continue;
       if (terrain.trailDistance(x, z) < plant.trailGap) continue;
       const clearing = terrain.clearingDistance(x, z);
-      if (plant.solid || plant.kind === 'bush' ? clearing < 27 : clearing < 7) continue;
+      const tall = plant.solid || plant.kind === 'bush';
+      if (clearing < (tall ? 27 : 7)) continue;
+      const height = terrain.heightAt(x, z);
+      if (terrain.iceDepth(x, z) > -0.35) continue;
 
-      position.set(x, terrain.heightAt(x, z) - 0.06 * size, z);
+      position.set(x, height - 0.06 * size, z);
       rotation.setFromAxisAngle(UP, spin);
       scale.set(size, size * (0.9 + chance * 0.25), size);
       matrix.compose(position, rotation, scale).toArray(matrices, count * 16);
@@ -244,10 +248,12 @@ export class Foliage {
 
 const UP = new Vector3(0, 1, 0);
 
-function copyPatch(mesh: InstancedMesh, patch: Patch, at: number): number {
-  (mesh.instanceMatrix.array as Float32Array).set(patch.matrices, at * 16);
-  (mesh.instanceColor!.array as Float32Array).set(patch.colors, at * 3);
-  return at + patch.count;
+/** Plants are in random order, so drawing only the first share thins them evenly. */
+function copyPatch(mesh: InstancedMesh, patch: Patch, at: number, share = 1): number {
+  const count = Math.floor(patch.count * share);
+  (mesh.instanceMatrix.array as Float32Array).set(patch.matrices.subarray(0, count * 16), at * 16);
+  (mesh.instanceColor!.array as Float32Array).set(patch.colors.subarray(0, count * 3), at * 3);
+  return at + count;
 }
 
 function finishMesh(mesh: InstancedMesh, count: number): void {

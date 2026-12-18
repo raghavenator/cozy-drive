@@ -12,6 +12,8 @@ export type CameraMode = 'chase' | 'hood';
 export class CameraRig {
   readonly camera = new PerspectiveCamera(cameraConfig.chase.fov, 1, 0.2, 2600);
   mode: CameraMode = 'chase';
+  /** Added to the chase camera by the environment. */
+  framing = { height: 0, lookHeight: 0 };
 
   private arrival: { center: Vector3; angle: number; ease: number } | null = null;
   private orbit: OrbitControls | null = null;
@@ -147,13 +149,13 @@ export class CameraRig {
     // Follow about half the slope, so climbs show the hill and descents show the view.
     this.camera.position.set(
       this.focus.x - sin * distance,
-      this.focus.y + c.height - this.slope * distance * 0.6,
+      this.focus.y + c.height + this.framing.height - this.slope * distance * 0.6,
       this.focus.z - cos * distance,
     );
     this.keepAboveGround(c.clearance);
     this.look.set(
       this.focus.x + sin * c.lookAhead,
-      this.focus.y + c.lookHeight + this.slope * c.lookAhead,
+      this.focus.y + c.lookHeight + this.framing.lookHeight + this.slope * c.lookAhead,
       this.focus.z + cos * c.lookAhead,
     );
     this.camera.lookAt(this.look);

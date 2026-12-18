@@ -24,7 +24,6 @@ export class Route {
     readonly length: number,
     wander: number,
     noise: (x: number, y: number) => number,
-    groundAt: (x: number, z: number) => number,
   ) {
     const count = Math.ceil(length / STEP) + 1;
     this.xs = new Float32Array(count);
@@ -36,9 +35,14 @@ export class Route {
       this.xs[i] = ease * wander * (noise(z / 520, 71.3) + 0.22 * noise(z / 190, 12.9));
     }
     this.endX = this.xs[count - 1];
+  }
 
-    // Average the ground along the way, so the trail is graded like a real one.
-    // The ends are held level to meet the flat clearings.
+  /**
+   * Set trail heights by averaging the ground along the way, like a real graded
+   * road. The ends are held level to meet the flat clearings.
+   */
+  grade(groundAt: (x: number, z: number) => number): void {
+    const count = this.xs.length;
     const level = CLEARING / STEP;
     let grade = Float32Array.from(this.xs, (_, i) => {
       const k = i < level ? 0 : i > count - 1 - level ? count - 1 : i;

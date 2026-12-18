@@ -8,7 +8,7 @@ import { clamp, damp, lerp } from '../core/math';
 import type { ProfilePoint, VehicleConfig } from './types';
 import type { VehiclePhysics } from './VehiclePhysics';
 
-const HEADLIGHT_INTENSITY = 110;
+const HEADLIGHT_INTENSITY = 62;
 
 /** Low-poly car built entirely from a VehicleConfig. Purely visual, it only reads physics. */
 export class VehicleModel {
@@ -50,6 +50,10 @@ export class VehicleModel {
     if (config.shape.roofRack) this.buildRoofRack();
     this.buildWheels();
     this.setHeadlights(false);
+  }
+
+  get headlightsOn(): boolean {
+    return this.lightsOn;
   }
 
   setHeadlights(on: boolean): void {
@@ -178,7 +182,7 @@ export class VehicleModel {
       this.add(new RoundedBoxGeometry(t.width, t.height, 0.06, 2, 0.025), tail, side * t.x, t.y, rear - 0.035);
       this.add(new RoundedBoxGeometry(t.width * 0.8, 0.05, 0.06, 2, 0.02), reverse, side * t.x, t.y - t.height / 2 - 0.05, rear - 0.03);
 
-      const light = new SpotLight('#ffdfa6', 0, 95, 0.46, 1, 1.05);
+      const light = new SpotLight('#ffe4b5', 0, 110, 0.46, 1, 0.85);
       light.position.set(side * h.x, h.y, front + 0.12);
       light.target.position.set(side * (h.x + 1.2), 0.1, front + 22);
       this.body.add(light, light.target);

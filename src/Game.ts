@@ -1,14 +1,22 @@
-import { NeutralToneMapping, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
-import { ArrivalMusic } from './audio/ArrivalMusic';
+import { NoToneMapping, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { AudioSystem } from './audio/AudioSystem';
 import { CameraRig } from './camera/CameraRig';
+import { type Quality, qualityPresets } from './config/quality';
 import { FixedStep } from './core/FixedStep';
 import { Input } from './core/Input';
 import { wrapAngle } from './core/math';
+import { saveSettings, settings } from './core/settings';
 import { DebugPanel } from './debug/DebugPanel';
+import { PostFx } from './effects/PostFx';
+import { Snowfall } from './effects/Snowfall';
+import { TyreSpray } from './effects/TyreSpray';
+import { TyreTracks } from './effects/TyreTracks';
 import { environments } from './environments';
-import { SimpleSky } from './sky/SimpleSky';
+import type { EnvironmentConfig } from './environments/types';
+import { Sky } from './sky/Sky';
 import { ArrivalCard, type NextDrive } from './ui/ArrivalCard';
 import { Hud } from './ui/Hud';
+import { PauseMenu } from './ui/PauseMenu';
 import { vehicles } from './vehicle';
 import { DriveInput, type DriveKeys } from './vehicle/DriveInput';
 import { VehicleModel } from './vehicle/VehicleModel';
@@ -31,34 +39,39 @@ export class Game {
   readonly physics: VehiclePhysics;
   world: World;
   journey: Journey = 'driving';
-  private readonly env = environments[0];
+  private env = environments[0];
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
-  private readonly sky: SimpleSky;
+  private sky: Sky;
+  private snowfall: Snowfall | null = null;
+  private readonly spray = new TyreSpray();
+  private readonly tracks = new TyreTracks();
+  private readonly post: PostFx;
   private readonly rig: CameraRig;
   private readonly model: VehicleModel;
   private readonly input = new Input();
   private readonly drive = new DriveInput();
   private readonly clock = new FixedStep();
-  private readonly music = new ArrivalMusic();
+  private readonly audio = new AudioSystem(this.env.ambience);
   private readonly hud: Hud;
   private readonly card: ArrivalCard;
-  private readonly debug: DebugPanel;
+  private readonly menu: PauseMenu;
+  private debug: DebugPanel;
   private readonly view = new Vector3();
   private headlights = false;
   private lastTime = 0;
   private time = 0;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    // Tone mapping happens at the end of post-processing.
+    this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    this.world = new World(this.env, FIRST_SEED);
-    this.scene.add(this.world.group);
-    this.sky = new SimpleSky(this.scene);
-    this.sky.apply(this.env.day);
+    this.world = new World(this.env, FIRST_SEED, this.quality.density);
+    this.sky = new Sky(this.scene, this.env, this.quality);
+    this.scene.add(this.world.group, this.spray.points, this.tracks.mesh);
 
     // Looks up the current world each time, so worlds can be swapped freely.
     const ground: Ground = { raycast: (...args) => this.world.terrain.ground.raycast(...args) };
@@ -66,28 +79,30 @@ export class Game {
     this.model = new VehicleModel(vehicles[0]);
     this.scene.add(this.model.root);
     this.rig = new CameraRig(canvas, ground);
+    this.post = new PostFx(this.renderer, this.scene, this.rig.camera, this.quality.multisampling);
 
     const hudRoot = document.createElement('div');
     hudRoot.id = 'hud';
     ui.append(hudRoot);
     this.hud = new Hud(hudRoot);
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
-    this.debug = new DebugPanel({
-      physics: this.physics,
-      env: this.env,
-      setNight: (on) => this.setNight(on),
-      setFog: (density) => this.sky.setFog(density),
-      goHome: () => this.startDrive(),
-      nearGoal: () => this.startDrive(this.world.goal.z - 160),
-      rebuild: () => this.loadWorld(this.world.seed),
+    this.menu = new PauseMenu(ui, {
+      environments,
+      onOpenChange: (open) => this.audio.setQuiet(open || this.rig.photoMode),
+      onEnvironment: (env) => this.changeEnvironment(env),
+      onRestart: () => this.startDrive(),
+      onSettings: () => this.applySettings(),
     });
+    this.debug = this.createDebugPanel();
+    this.applyEnvironment();
     this.startDrive();
 
     this.input.onPress('KeyR', () => this.canAct() && this.physics.resetUpright());
     this.input.onPress('KeyC', () => this.canAct() && this.rig.cycle());
-    this.input.onPress('KeyP', () => this.journey !== 'arrived' && this.togglePhotoMode());
+    this.input.onPress('KeyP', () => this.journey !== 'arrived' && !this.menu.open && this.togglePhotoMode());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
+    this.input.onPress('Escape', () => this.pressEscape());
     this.input.onPress('Backquote', () => this.debug.toggle());
 
     window.addEventListener('resize', () => this.resize());
@@ -103,21 +118,28 @@ export class Game {
     this.lastTime = time;
     this.time += dt;
 
-    // Photo mode freezes the car but not the wind.
-    if (!this.rig.photoMode) {
+    // Photo mode and the menu freeze the car but not the sky or the wind.
+    const moving = !this.rig.photoMode && !this.menu.open;
+    if (moving) {
       const alpha = this.clock.advance(dt, (step) => this.simulate(step));
       this.model.update(this.physics, alpha, dt);
       this.checkArrival();
     }
     const car = this.model.root;
     const { camera } = this.rig;
-    this.rig.update(car, this.physics, dt);
-    this.sky.update(camera.position, car.position);
+    if (!this.menu.open) this.rig.update(car, this.physics, dt);
+    this.sky.update(this.renderer, this.time, dt, camera.position, car.position);
+    const { height } = this.renderer.domElement;
+    const light = this.effectLight;
+    this.snowfall?.update(this.time, camera.position, this.model, height);
+    this.spray.update(this.physics, moving ? dt : 0, height, light);
+    if (moving) this.tracks.update(this.physics, this.time);
+    this.audio.update(this.physics, this.drive.pedal, dt);
     this.world.update(this.time, dt, car.position, camera.position);
     this.hud.update(this.physics.forwardSpeed, this.physics.flippedTime > 1, dt);
     this.pointCompass();
     this.debug.update(dt);
-    this.renderer.render(this.scene, camera);
+    this.post.render(dt);
   }
 
   private simulate(dt: number): void {
@@ -159,12 +181,13 @@ export class Game {
     marker.active = false;
     this.rig.setArrival(goal.clone().lerp(lookout, 0.5));
     this.hud.setVisible(false);
+    this.menu.setVisible(false);
     this.card.show(this.env.destination);
-    this.music.play();
+    this.audio.arrive();
   }
 
   private chooseNext(choice: NextDrive): void {
-    this.music.stop();
+    this.audio.leave();
     if (choice === 'explore') {
       this.leaveArrival();
       this.journey = 'exploring';
@@ -177,11 +200,12 @@ export class Game {
     this.rig.setArrival(null);
     this.card.hide();
     this.hud.setVisible(true);
+    this.menu.setVisible(true);
   }
 
   private loadWorld(seed: number): void {
     this.world.dispose();
-    this.world = new World(this.env, seed);
+    this.world = new World(this.env, seed, this.quality.density);
     this.scene.add(this.world.group);
     this.startDrive();
   }
@@ -193,6 +217,8 @@ export class Game {
     this.journey = 'driving';
     this.world.marker.active = true;
     this.drive.clear();
+    this.spray.clear();
+    this.tracks.clear();
     const { route } = this.world.terrain;
     const x = route.xAt(z);
     this.physics.placeAt(x, z, Math.atan2(route.xAt(z + 4) - x, 4));
@@ -215,18 +241,22 @@ export class Game {
   }
 
   private canAct(): boolean {
-    return !this.rig.photoMode && this.journey !== 'arrived';
+    return !this.rig.photoMode && !this.menu.open && this.journey !== 'arrived';
   }
 
   private togglePhotoMode(): void {
     const on = !this.rig.photoMode;
     this.rig.setPhotoMode(on, this.model.root);
     this.hud.setVisible(!on);
+    this.menu.setVisible(!on);
+    this.audio.setQuiet(on);
   }
 
   private toggleMute(): void {
-    this.music.muted = !this.music.muted;
-    if (this.music.muted) this.music.stop(0.4);
+    settings.muted = !settings.muted;
+    saveSettings();
+    this.menu.refresh(this.env.id);
+    this.audio.applySettings();
   }
 
   private setHeadlights(on: boolean): void {
@@ -235,14 +265,95 @@ export class Game {
   }
 
   private setNight(on: boolean): void {
-    this.sky.apply(on ? this.env.night : this.env.day);
-    this.setHeadlights(on);
+    if (on && this.env.nightLighting) this.sky.light(this.env.nightLighting);
+    else this.sky.light(this.env.lighting);
+    this.setHeadlights(on || this.env.headlights);
+  }
+
+  private get quality(): Quality {
+    return qualityPresets[settings.quality];
+  }
+
+  /** How bright unlit effects such as dust should be, judged from the scene's light. */
+  private get effectLight(): number {
+    const { sunIntensity, ambientIntensity } = this.env.lighting;
+    return Math.min(0.12 + sunIntensity * 0.16 + ambientIntensity * 0.2, 1);
+  }
+
+  private pressEscape(): void {
+    if (this.rig.photoMode) this.togglePhotoMode();
+    else if (this.menu.open || this.journey !== 'arrived') this.menu.setOpen(!this.menu.open);
+  }
+
+  private changeEnvironment(env: EnvironmentConfig): void {
+    if (env === this.env) return;
+    this.env = env;
+    this.rebuildSky();
+    const tuning = this.debug.isVisible;
+    this.debug.dispose();
+    this.debug = this.createDebugPanel();
+    if (tuning) this.debug.toggle();
+    this.loadWorld(FIRST_SEED);
+  }
+
+  private rebuildSky(): void {
+    this.sky.dispose();
+    this.sky = new Sky(this.scene, this.env, this.quality);
+    this.applyEnvironment();
+  }
+
+  /** Everything outside the world mesh that depends on the environment. */
+  private applyEnvironment(): void {
+    this.snowfall?.dispose();
+    this.snowfall = this.env.snowfall
+      ? new Snowfall(this.env.snowfall, this.env.wind, this.quality.density) : null;
+    if (this.snowfall) this.scene.add(this.snowfall.points);
+    this.post.apply(this.env.grade);
+    this.post.setMiniature(settings.miniature);
+    this.rig.framing = this.env.framing;
+    this.audio.setAmbience(this.env.ambience);
+    this.setHeadlights(this.env.headlights);
+    this.menu.refresh(this.env.id);
+  }
+
+  private appliedQuality = settings.quality;
+
+  private applySettings(): void {
+    this.audio.applySettings();
+    this.post.setMiniature(settings.miniature);
+    if (settings.quality === this.appliedQuality) return;
+    this.appliedQuality = settings.quality;
+    this.post.setMultisampling(this.quality.multisampling);
+    this.rebuildSky();
+    this.resize();
+    // Plant density changed, so regrow the same place without moving the car.
+    this.world.dispose();
+    this.world = new World(this.env, this.world.seed, this.quality.density);
+    this.world.prepare(this.model.root.position);
+    this.scene.add(this.world.group);
+  }
+
+  private createDebugPanel(): DebugPanel {
+    return new DebugPanel({
+      physics: this.physics,
+      env: this.env,
+      setNight: (on) => this.setNight(on),
+      applyLook: () => {
+        this.sky.light(this.env.lighting);
+        this.sky.aurora?.applyConfig();
+        this.post.apply(this.env.grade);
+      },
+      goHome: () => this.startDrive(),
+      nearGoal: () => this.startDrive(this.world.goal.z - 160),
+      rebuild: () => this.loadWorld(this.world.seed),
+    });
   }
 
   private resize(): void {
     const { innerWidth: w, innerHeight: h } = window;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.pixelRatio));
     this.renderer.setSize(w, h, false);
+    this.post.setSize(w, h);
     this.rig.camera.aspect = w / Math.max(h, 1);
     this.rig.camera.updateProjectionMatrix();
   }

@@ -1,17 +1,29 @@
 import { createNoise2D } from 'simplex-noise';
-import { lerp, smoothstep } from '../core/math';
+import { clamp, lerp, smoothstep } from '../core/math';
 import { seededRandom } from '../core/random';
 import type { EnvironmentConfig } from '../environments/types';
 import { HeightGround } from './HeightGround';
 import { Route, routeDistance, type RouteSample } from './Route';
 
-/** The shape of the land: endless noise hills with a graded trail and a flat clearing at A and B. */
+interface Lake { x: number; z: number; radius: number; level: number }
+
+/** Returned for places nowhere near a lake. */
+const DRY = -10;
+/** Where a lake basin ends, as a multiple of its shore distance. */
+const BASIN = 1.28;
+/** Where the land is back to its natural height. */
+const SHORE = 2.6;
+
+/** The shape of the land: noise hills, frozen lakes, a graded trail and a flat clearing at A and B. */
 export class Terrain {
   readonly route: Route;
   readonly ground: HeightGround;
   /** Shared smooth noise, -1..1, for colour patches and groves. */
   readonly noise: (x: number, y: number) => number;
   readonly goal: { x: number; z: number };
+  private readonly lakes: Lake[] = [];
+  /** Set by heightAt: how far the ice surface sits above the lake bed. Negative on dry land. */
+  private ice = DRY;
   private readonly sample: RouteSample = { side: 0, past: 0 };
 
   constructor(
@@ -22,16 +34,28 @@ export class Terrain {
     const { length, wander, surface: trailSurface, halfWidth } = env.trail;
     // Wander is zero at both ends, so the goal position is known before the route exists.
     this.goal = { x: 0, z: length };
-    this.route = new Route(length, wander, this.noise, (x, z) => this.wildHeight(x, z, 1));
+    this.route = new Route(length, wander, this.noise);
+    this.route.grade((x, z) => this.hills(x, z, 1));
+    for (const { along, side, radius } of env.terrain.lakes) {
+      const z = along * length;
+      const x = this.route.xAt(z) + side * (radius * 1.12 + 16);
+      // Just below the lowest bit of trail beside it, so the shore is always an easy slope.
+      let level = Infinity;
+      for (let dz = -radius; dz <= radius; dz += 10) level = Math.min(level, this.route.heightAt(z + dz) - 1.4);
+      this.lakes.push({ x, z, radius, level });
+    }
     this.ground = new HeightGround(
       (x, z) => this.heightAt(x, z),
-      (x, z) => (this.trailDistance(x, z) < halfWidth + 0.3 ? trailSurface : env.terrain.surface),
+      (x, z) => {
+        if (this.trailDistance(x, z) < halfWidth + 0.3) return trailSurface;
+        return this.lakes.length && this.iceDepth(x, z) > 0 ? 'ice' : env.terrain.surface;
+      },
     );
   }
 
   heightAt(x: number, z: number): number {
     const d = this.trailDistance(x, z);
-    const onTrail = 1 - smoothstep(4.5, 28, d);
+    const onTrail = 1 - smoothstep(4.5, 40, d);
     // The trail is smoother than open ground, but not perfectly flat.
     let h = this.wildHeight(x, z, 1 - onTrail * 0.7);
     if (onTrail > 0) {
@@ -40,7 +64,26 @@ export class Terrain {
       h = lerp(h, this.route.heightAt(z) + ripple, onTrail);
     }
     h = this.flatten(h, x, z, 0, 0);
-    return this.flatten(h, x, z, this.goal.x, this.goal.z);
+    h = this.flatten(h, x, z, this.goal.x, this.goal.z);
+
+    this.ice = DRY;
+    for (const lake of this.lakes) {
+      const t = this.shoreRatio(lake, x, z);
+      if (t > BASIN) continue;
+      // The ice sinks away at the rim, so it can never end in a ledge.
+      this.ice = Math.max(this.ice, lake.level - 5 * smoothstep(1, BASIN, t) - h);
+    }
+    return h + Math.max(this.ice, 0);
+  }
+
+  get hasLakes(): boolean {
+    return this.lakes.length > 0;
+  }
+
+  /** Positive over lake ice, negative on land. Crosses zero at the shoreline. */
+  iceDepth(x: number, z: number): number {
+    this.heightAt(x, z);
+    return this.ice;
   }
 
   trailDistance(x: number, z: number): number {
@@ -57,7 +100,27 @@ export class Terrain {
     return d > 52 ? h : lerp(this.route.heightAt(cz), h, smoothstep(22, 52, d));
   }
 
+  /** Hills with lake basins pressed into them. */
   private wildHeight(x: number, z: number, roughness: number): number {
+    let h = this.hills(x, z, roughness);
+    for (const lake of this.lakes) {
+      const t = this.shoreRatio(lake, x, z);
+      if (t > SHORE) continue;
+      const bank = lerp(lake.level - 2.2, clamp(h, lake.level + 1.6, lake.level + 4), smoothstep(0.7, BASIN, t));
+      h = lerp(bank, h, smoothstep(BASIN - 0.05, SHORE, t));
+    }
+    return h;
+  }
+
+  /** 0 at the middle of a lake, about 1 at its shore. */
+  private shoreRatio(lake: Lake, x: number, z: number): number {
+    const distance = Math.hypot(x - lake.x, z - lake.z);
+    if (distance > lake.radius * 3) return 10;
+    // Noise on the radius gives a natural, uneven shore.
+    return distance / (lake.radius * (1 + 0.14 * this.noise(x / 60 + 40, z / 60)));
+  }
+
+  private hills(x: number, z: number, roughness: number): number {
     const { layers, goalHill } = this.env.terrain;
     let h = 0;
     for (let i = 0; i < layers.length; i++) {
