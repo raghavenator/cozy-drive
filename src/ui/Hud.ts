@@ -13,7 +13,7 @@ const HINTS: [keys: string, label: string][] = [
 export class Hud {
   private readonly speed: HTMLElement;
   private readonly speedValue: HTMLElement;
-  private readonly hints: HTMLElement;
+  private readonly hints: NodeListOf<HTMLElement>;
   private readonly message: HTMLElement;
   private readonly compass: HTMLElement;
   private readonly arrow: SVGElement;
@@ -31,13 +31,14 @@ export class Hud {
         </svg><span></span>
       </div>
       <div class="hud-hints">${HINTS.map(([k, l]) => `<span><kbd>${k}</kbd>${l}</span>`).join('')}</div>
+      <div class="hud-hints hud-touch-hint">Push the stick to drive</div>
       <div class="hud-speed"><b>0</b><small>km/h</small></div>`;
     this.speed = root.querySelector('.hud-speed')!;
     this.speedValue = root.querySelector('.hud-speed b')!;
     this.compass = root.querySelector('.hud-compass')!;
     this.arrow = root.querySelector('.hud-compass svg')!;
     this.distance = root.querySelector('.hud-compass span')!;
-    this.hints = root.querySelector('.hud-hints')!;
+    this.hints = root.querySelectorAll('.hud-hints');
     this.message = root.querySelector('.hud-message')!;
   }
 
@@ -65,8 +66,11 @@ export class Hud {
     this.speed.classList.toggle('faded', this.idleTime > 2.5);
     this.compass.classList.toggle('faded', this.idleTime > 6 && this.drivenTime > 0);
     // Hints leave once you are driving and return after a long rest.
-    this.hints.classList.toggle('faded', this.drivenTime > 6 && this.idleTime < 12);
-    this.message.textContent = flipped ? 'Press R to roll back over' : this.message.textContent;
+    for (const hint of this.hints) hint.classList.toggle('faded', this.drivenTime > 6 && this.idleTime < 12);
+    if (flipped) {
+      const touch = document.body.classList.contains('touch');
+      this.message.textContent = touch ? 'Tap the round arrow to roll back over' : 'Press R to roll back over';
+    }
     this.message.classList.toggle('faded', !flipped);
   }
 }

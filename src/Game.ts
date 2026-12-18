@@ -5,7 +5,7 @@ import { type Quality, qualityPresets } from './config/quality';
 import { dayNightConfig } from './config/dayNight';
 import { FixedStep } from './core/FixedStep';
 import { Input } from './core/Input';
-import { damp, wrapAngle } from './core/math';
+import { clamp, damp, wrapAngle } from './core/math';
 import { saveSettings, settings } from './core/settings';
 import { DebugPanel } from './debug/DebugPanel';
 import { Atmosphere } from './effects/Atmosphere';
@@ -20,6 +20,7 @@ import { ArrivalCard, type NextDrive } from './ui/ArrivalCard';
 import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
 import { TitleScreen } from './ui/TitleScreen';
+import { TouchControls } from './ui/TouchControls';
 import { vehicles } from './vehicle';
 import { DriveInput, type DriveKeys } from './vehicle/DriveInput';
 import type { VehicleConfig } from './vehicle/types';
@@ -67,6 +68,7 @@ export class Game {
   private readonly card: ArrivalCard;
   private readonly menu: PauseMenu;
   private readonly title: TitleScreen;
+  private readonly touch: TouchControls;
   private debug: DebugPanel;
   private readonly view = new Vector3();
   private headlights = false;
@@ -99,6 +101,11 @@ export class Game {
     hudRoot.id = 'hud';
     ui.append(hudRoot);
     this.hud = new Hud(hudRoot);
+    this.touch = new TouchControls(ui, {
+      onCamera: () => this.canAct() && this.rig.cycle(),
+      onPhoto: () => this.photoPressed(),
+      onReset: () => this.canAct() && this.physics.resetUpright(),
+    });
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
     this.menu = new PauseMenu(ui, {
       environments,
@@ -127,7 +134,7 @@ export class Game {
 
     this.input.onPress('KeyR', () => this.canAct() && this.physics.resetUpright());
     this.input.onPress('KeyC', () => this.canAct() && this.rig.cycle());
-    this.input.onPress('KeyP', () => (this.canAct() || this.rig.photoMode) && this.togglePhotoMode());
+    this.input.onPress('KeyP', () => this.photoPressed());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
     this.input.onPress('Escape', () => this.pressEscape());
@@ -169,6 +176,7 @@ export class Game {
     this.world.update(this.time, dt, car.position, camera.position);
     this.hud.update(this.physics.forwardSpeed, this.physics.flippedTime > 1, dt);
     this.pointCompass();
+    this.touch.setMode(this.rig.photoMode ? 'photo' : this.canAct() ? 'drive' : 'hidden');
     this.debug.update(dt);
     this.post.render(dt);
   }
@@ -185,10 +193,11 @@ export class Game {
   private readonly pushCar = (solid: Solid) => this.physics.pushFrom(solid.x, solid.z, solid.radius);
 
   private playerKeys(): DriveKeys {
+    const touch = this.touch.read();
     return {
-      pedal: this.input.axis('ArrowDown', 'ArrowUp'),
-      steer: this.input.axis('ArrowLeft', 'ArrowRight'),
-      handbrake: Number(this.input.isDown('Space')),
+      pedal: clamp(this.input.axis('ArrowDown', 'ArrowUp') + touch.pedal, -1, 1),
+      steer: clamp(this.input.axis('ArrowLeft', 'ArrowRight') + touch.steer, -1, 1),
+      handbrake: Math.max(Number(this.input.isDown('Space')), touch.handbrake),
     };
   }
 
@@ -345,6 +354,10 @@ export class Game {
     return !this.rig.photoMode && !this.menu.open && this.journey !== 'arrived' && this.journey !== 'title';
   }
 
+  private photoPressed(): void {
+    if (this.canAct() || this.rig.photoMode) this.togglePhotoMode();
+  }
+
   private togglePhotoMode(): void {
     const on = !this.rig.photoMode;
     this.rig.setPhotoMode(on, this.model.root);
@@ -455,7 +468,6 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality.pixelRatio));
     this.renderer.setSize(w, h, false);
     this.post.setSize(w, h);
-    this.rig.camera.aspect = w / Math.max(h, 1);
-    this.rig.camera.updateProjectionMatrix();
+    this.rig.setAspect(w / Math.max(h, 1));
   }
 }

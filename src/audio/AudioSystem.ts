@@ -23,7 +23,8 @@ export class AudioSystem {
 
   constructor(private ambience: AmbienceConfig) {
     const start = () => this.start();
-    for (const event of ['keydown', 'pointerdown']) window.addEventListener(event, start);
+    // Phones only count the end of a touch as permission to play sound.
+    for (const event of ['keydown', 'pointerdown', 'pointerup', 'touchend']) window.addEventListener(event, start);
     document.addEventListener('visibilitychange', () => {
       if (!this.context) return;
       void (document.hidden ? this.context.suspend() : this.context.resume());

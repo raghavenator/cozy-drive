@@ -2,6 +2,7 @@ import { qualityPresets, type QualityId } from '../config/quality';
 import { saveSettings, settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
 import type { VehicleConfig } from '../vehicle/types';
+import { onTap } from './onTap';
 
 export interface PauseMenuHooks {
   environments: EnvironmentConfig[];
@@ -27,7 +28,7 @@ export class PauseMenu {
     this.button.className = 'menu-button';
     this.button.setAttribute('aria-label', 'Menu');
     this.button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-    this.button.addEventListener('click', () => this.setOpen(true));
+    onTap(this.button, () => this.setOpen(true));
 
     this.root = document.createElement('section');
     this.root.className = 'pause';

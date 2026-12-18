@@ -1,6 +1,11 @@
 :root {
   --cream: #fff6e6;
   --ink: rgba(58, 46, 40, 0.62);
+  /* Space taken by notches and home bars. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
   font-family: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
 }
 
@@ -9,6 +14,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #f3dcc0;
 }
 
@@ -19,6 +25,7 @@ body {
   height: 100%;
   display: block;
   outline: none;
+  touch-action: none;
 }
 
 #ui {
@@ -26,6 +33,10 @@ body {
   inset: 0;
   pointer-events: none;
   color: var(--cream);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #hud.hidden {
@@ -496,5 +507,341 @@ body {
 
   .places {
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  }
+}
+
+/* ---------- touch ---------- */
+
+#ui button,
+#ui label {
+  touch-action: manipulation;
+}
+
+.touch-controls,
+.hud-touch-hint {
+  display: none;
+}
+
+.touch .touch-controls {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition: opacity 0.4s ease;
+}
+
+.touch-controls button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+.touch-controls button:active,
+.touch-controls .held {
+  background: rgba(255, 246, 230, 0.36);
+}
+
+.touch-controls[data-mode='drive'] > :not(.touch-done, .touch-tools),
+.touch-controls[data-mode='drive'] .touch-tools button,
+.touch-controls[data-mode='photo'] .touch-done {
+  pointer-events: auto;
+}
+
+.touch-controls:not([data-mode='drive']) > :not(.touch-done),
+.touch-controls:not([data-mode='photo']) > .touch-done {
+  visibility: hidden;
+}
+
+.stick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 55%;
+  height: 60%;
+  touch-action: none;
+}
+
+.stick {
+  position: absolute;
+  left: calc(90px + var(--safe-l));
+  top: calc(100% - 92px - var(--safe-b));
+  width: 124px;
+  height: 124px;
+  margin: -62px 0 0 -62px;
+  box-sizing: border-box;
+  border: 3px solid rgba(255, 246, 230, 0.4);
+  border-radius: 50%;
+  background: rgba(58, 46, 40, 0.34);
+}
+
+.touch-controls .stick.held {
+  background: rgba(58, 46, 40, 0.46);
+}
+
+.stick i {
+  position: absolute;
+  inset: 29px;
+  border-radius: 50%;
+  background: var(--cream);
+  opacity: 0.85;
+}
+
+#ui .touch-brake {
+  position: absolute;
+  right: calc(30px + var(--safe-r));
+  bottom: calc(44px + var(--safe-b));
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 15px;
+  line-height: 1.15;
+  touch-action: none;
+}
+
+/* Beside the menu button on wide screens, below it on tall ones. */
+.touch-tools {
+  position: absolute;
+  top: calc(14px + var(--safe-t));
+  right: calc(68px + var(--safe-r));
+  display: flex;
+  gap: 8px;
+}
+
+.touch-tools button {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+}
+
+.touch-controls .touch-done {
+  position: absolute;
+  left: 50%;
+  bottom: calc(26px + var(--safe-b));
+  transform: translateX(-50%);
+  padding: 13px 34px;
+  border-radius: 22px;
+  font-size: 17px;
+}
+
+.touch .menu-button {
+  top: calc(14px + var(--safe-t));
+  right: calc(16px + var(--safe-r));
+}
+
+.touch .hud-speed {
+  right: auto;
+  bottom: auto;
+  top: calc(14px + var(--safe-t));
+  left: calc(16px + var(--safe-l));
+  min-width: 46px;
+  padding: 7px 12px 8px;
+  border-radius: 16px;
+}
+
+.touch .hud-speed b {
+  font-size: 22px;
+}
+
+.touch .hud-speed small {
+  font-size: 11px;
+}
+
+.touch .hud-compass {
+  top: calc(14px + var(--safe-t));
+}
+
+.touch .hud-hints:not(.hud-touch-hint) {
+  display: none;
+}
+
+.touch .hud-touch-hint {
+  display: block;
+  top: calc(78px + var(--safe-t));
+  bottom: auto;
+  left: 50%;
+  max-width: none;
+  transform: translateX(-50%);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.touch .hud-message {
+  width: max-content;
+  max-width: calc(100% - 190px);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.touch .arrival {
+  bottom: calc(14px + var(--safe-b));
+}
+
+@media (orientation: portrait) {
+  .touch-tools {
+    top: calc(66px + var(--safe-t));
+    right: calc(16px + var(--safe-r));
+    flex-direction: column;
+  }
+}
+
+/* Phones held upright. */
+@media (max-width: 560px) {
+  .title-panel {
+    max-height: 70%;
+    padding: 14px 14px 0;
+    background: rgba(46, 36, 36, 0.8);
+  }
+
+  .title header p {
+    display: none;
+  }
+
+  .card svg,
+  .cars .card svg {
+    height: 46px;
+    margin-bottom: 5px;
+  }
+
+  .title h1 {
+    font-size: 34px;
+  }
+
+  .places {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .cards {
+    gap: 8px;
+  }
+
+  .card small {
+    display: none;
+  }
+
+  .card b {
+    padding: 0 4px;
+    font-size: 13.5px;
+  }
+
+  /* Drive stays in reach while the choices scroll behind it. */
+  .title footer {
+    position: sticky;
+    bottom: 0;
+    gap: 8px 18px;
+    margin: 10px -14px 0;
+    padding: 8px 14px calc(12px + var(--safe-b));
+    background: #3a2f2e;
+  }
+
+  .title .drive {
+    width: 100%;
+    padding: 11px;
+  }
+
+  .pause {
+    padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b));
+  }
+
+  .pause-card {
+    padding: 20px 18px 22px;
+    border-radius: 26px;
+  }
+
+  .arrival {
+    width: calc(100% - 24px);
+    padding: 16px 14px 18px;
+  }
+
+  .arrival button {
+    flex: 1 1 40%;
+    padding: 12px 8px;
+  }
+}
+
+/* Phones held sideways: choices on the left, the car on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .title {
+    align-items: stretch;
+  }
+
+  .title-panel {
+    width: 56%;
+    max-height: 100%;
+    padding: 10px 16px 0 calc(16px + var(--safe-l));
+    border-radius: 0 26px 26px 0;
+  }
+
+  .title h1 {
+    font-size: 26px;
+  }
+
+  .title header p,
+  .card small {
+    display: none;
+  }
+
+  .title h2 {
+    margin: 6px 0 5px;
+    font-size: 15px;
+  }
+
+  .places {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .cards {
+    gap: 7px;
+  }
+
+  .card {
+    padding: 4px 4px 6px;
+    border-radius: 14px;
+  }
+
+  .card svg,
+  .cars .card svg {
+    height: 34px;
+    margin-bottom: 3px;
+    border-radius: 11px;
+  }
+
+  .card b {
+    padding: 0 3px;
+    font-size: 12.5px;
+  }
+
+  /* Drive stays in reach while the choices scroll behind it. */
+  .title footer {
+    position: sticky;
+    bottom: 0;
+    margin: 6px -16px 0;
+    padding: 8px 16px calc(8px + var(--safe-b));
+    background: #3a2f2e;
+  }
+
+  .title .drive {
+    padding: 9px 30px 10px;
+    font-size: 18px;
+  }
+
+  .pause {
+    padding: 12px calc(16px + var(--safe-r)) 12px calc(16px + var(--safe-l));
+  }
+
+  .arrival {
+    padding: 10px 18px 14px;
+  }
+
+  .arrival h1 {
+    font-size: 24px;
+  }
+
+  .arrival p {
+    margin-bottom: 8px;
+    font-size: 15px;
   }
 }

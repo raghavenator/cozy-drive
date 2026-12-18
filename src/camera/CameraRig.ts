@@ -53,6 +53,13 @@ export class CameraRig {
     this.arrival = { center, angle: Math.atan2(position.x - center.x, position.z - center.z), ease: 0, scale };
   }
 
+  /** Upright phones get a wider view, or the trail would leave the screen in every bend. */
+  setAspect(aspect: number): void {
+    this.camera.aspect = aspect;
+    this.camera.zoom = Math.min(1, Math.max(cameraConfig.minZoom, aspect ** 0.65));
+    this.camera.updateProjectionMatrix();
+  }
+
   cycle(): void {
     this.mode = this.mode === 'chase' ? 'hood' : 'chase';
   }
@@ -123,7 +130,7 @@ export class CameraRig {
     const distance = wide ? c.distance : c.distance * 1.5;
     position.set(car.position.x + Math.sin(angle) * distance, car.position.y + c.height, car.position.z + Math.cos(angle) * distance);
     this.keepAboveGround(0.8);
-    this.look.copy(car.position).y += wide ? c.lookHeight : c.lookHeight - 2.2;
+    this.look.copy(car.position).y += wide ? c.lookHeight : c.lookHeight - 2.2 / this.camera.zoom ** 2;
     this.camera.lookAt(this.look);
     // Slide the car out from behind the menu: right on wide screens, up on tall ones.
     if (wide) this.camera.rotateY(c.shift);

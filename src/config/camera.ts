@@ -51,4 +51,6 @@ export const cameraConfig = {
   /** Speed (m/s) at which the speed effects are at full strength. */
   speedRef: 32,
   fovFollow: 2.2,
+  /** Widest the view gets on tall, narrow screens. 1 = no change. */
+  minZoom: 0.6,
 };
