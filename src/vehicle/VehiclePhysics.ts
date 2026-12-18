@@ -136,6 +136,33 @@ export class VehiclePhysics {
     this.settle();
   }
 
+  /** Softly push the car away from a solid circle, such as a tree trunk. Never damages or stops it dead. */
+  pushFrom(x: number, z: number, radius: number): void {
+    if (this.reset) return;
+    const { shape } = this.config;
+    const half = shape.width / 2;
+    for (const end of [1, -1]) {
+      const armX = this.forward.x * end * (shape.wheelbase / 2 + 0.1);
+      const armZ = this.forward.z * end * (shape.wheelbase / 2 + 0.1);
+      const dx = this.position.x + armX - x;
+      const dz = this.position.z + armZ - z;
+      const distance = Math.hypot(dx, dz);
+      const overlap = radius + half - distance;
+      if (overlap <= 0 || distance < 1e-3) continue;
+
+      const nx = dx / distance;
+      const nz = dz / distance;
+      this.position.x += nx * overlap * 0.4;
+      this.position.z += nz * overlap * 0.4;
+      const closing = -(this.velocity.x * nx + this.velocity.z * nz);
+      if (closing <= 0) continue;
+      this.velocity.x += nx * closing * 0.4;
+      this.velocity.z += nz * closing * 0.4;
+      // Glance off: turn the nose away from the trunk.
+      this.angularVelocity.y += (armZ * nx - armX * nz) * closing * 0.12;
+    }
+  }
+
   step(dt: number, drive: DriveKeys): void {
     this.prevPosition.copy(this.position);
     this.prevQuaternion.copy(this.quaternion);

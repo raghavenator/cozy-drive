@@ -26,6 +26,17 @@ export const cameraConfig = {
     tilt: 0.55,
     smoothing: 14,
   },
+  /** The slow orbit after arriving. */
+  arrival: {
+    radius: 46,
+    height: 14,
+    lookHeight: 2.5,
+    /** Radians per second. */
+    orbitSpeed: 0.07,
+    /** Lower = a slower pull back from the car. */
+    ease: 0.55,
+    fov: 44,
+  },
   /** Speed (m/s) at which the speed effects are at full strength. */
   speedRef: 32,
   fovFollow: 2.2,

@@ -2,6 +2,7 @@ import GUI from 'lil-gui';
 import { cameraConfig } from '../config/camera';
 import { drivingConfig } from '../config/driving';
 import { surfaces } from '../config/surfaces';
+import type { EnvironmentConfig } from '../environments/types';
 import type { VehicleConfig } from '../vehicle/types';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 
@@ -9,6 +10,10 @@ export interface DebugHooks {
   physics: VehiclePhysics;
   setNight(on: boolean): void;
   goHome(): void;
+  nearGoal(): void;
+  rebuild(): void;
+  setFog(density: number): void;
+  env: EnvironmentConfig;
 }
 
 /** Live tuning panel. It edits the config objects directly, so changes apply at once. */
@@ -60,12 +65,24 @@ export class DebugPanel {
 
     const grip = gui.addFolder('Surface grip').close();
     grip.add(surfaces.grass, 'grip', 0.1, 1.5).name('grass');
-    grip.add(surfaces.gravel, 'grip', 0.1, 1.5).name('gravel (skidpad)');
-    grip.add(surfaces.ice, 'grip', 0.05, 1.5).name('ice');
+    grip.add(surfaces.gravel, 'grip', 0.1, 1.5).name('trail');
+
+    const land = gui.addFolder('World').close();
+    const { terrain, trail, day } = hooks.env;
+    land.add(day, 'fogDensity', 0.0003, 0.006, 0.0001).onChange((v: number) => hooks.setFog(v));
+    land.add(hooks.env, 'wind', 0, 3);
+    // These reshape the land, so they rebuild it when you let go.
+    const rebuild = () => hooks.rebuild();
+    land.add(terrain.layers[0], 'height', 0, 60).name('big hills').onFinishChange(rebuild);
+    land.add(terrain.layers[1], 'height', 0, 20).name('small hills').onFinishChange(rebuild);
+    land.add(terrain.layers[2], 'height', 0, 3).name('lumps').onFinishChange(rebuild);
+    land.add(trail, 'wander', 0, 300).name('trail wander').onFinishChange(rebuild);
+    land.add(trail, 'length', 600, 4000, 50).name('trail length').onFinishChange(rebuild);
 
     const scene = { night: false };
     gui.add(scene, 'night').name('Night').onChange((on: boolean) => hooks.setNight(on));
     gui.add({ home: () => hooks.goHome() }, 'home').name('Back to start');
+    gui.add({ goal: () => hooks.nearGoal() }, 'goal').name('Skip to near the destination');
     gui.add({ copy: () => void this.copyConfig() }, 'copy').name('Copy settings as JSON');
     gui.add({ reset: () => gui.reset() }, 'reset').name('Undo all changes');
 
@@ -113,7 +130,7 @@ export class DebugPanel {
 
   private async copyConfig(): Promise<void> {
     const vehicle = this.hooks.physics.config;
-    const text = JSON.stringify({ vehicle, driving: drivingConfig, camera: cameraConfig, surfaces }, null, 2);
+    const text = JSON.stringify({ vehicle, driving: drivingConfig, camera: cameraConfig, surfaces, environment: this.hooks.env }, null, 2);
     try {
       await navigator.clipboard.writeText(text);
     } catch {

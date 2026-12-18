@@ -1,0 +1,132 @@
+import {
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, IcosahedronGeometry, Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { seededRandom } from '../core/random';
+import type { PlantKind } from '../environments/types';
+
+/**
+ * Low-poly plants. Vertex colours carry light-to-dark shading, and each
+ * instance's tint multiplies them, so keep these near white.
+ */
+export function plantGeometry(kind: PlantKind, detailed: boolean): BufferGeometry {
+  switch (kind) {
+    case 'pine': return pine(detailed);
+    case 'roundTree': return roundTree(detailed);
+    case 'bush': return blob(0.75, 0.55, detailed ? 1 : 0, 0.35, 5);
+    case 'rock': return blob(0.85, 0.35, detailed ? 1 : 0, 0.3, 11);
+    case 'grass': return grass();
+    case 'flower': return flower();
+  }
+}
+
+/** Flat shaded, with colour running from `bottom` to `top` brightness over its height. */
+function shade(source: BufferGeometry, bottom: string, top: string): BufferGeometry {
+  const geometry = source.index ? source.toNonIndexed() : source;
+  geometry.computeVertexNormals();
+  geometry.deleteAttribute('uv');
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!;
+  const pos = geometry.attributes.position;
+  const a = new Color(bottom);
+  const b = new Color(top);
+  const c = new Color();
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    c.lerpColors(a, b, (pos.getY(i) - min.y) / Math.max(max.y - min.y, 0.001)).toArray(colors, i * 3);
+  }
+  geometry.setAttribute('color', new BufferAttribute(colors, 3));
+  return geometry;
+}
+
+function pine(detailed: boolean): BufferGeometry {
+  const sides = detailed ? 9 : 5;
+  const parts = [shade(new CylinderGeometry(0.16, 0.24, 1.4, detailed ? 7 : 4, 1).translate(0, 0.6, 0), '#9c7b62', '#8a6b55')];
+  const tiers = detailed ? [[1.9, 2.6, 2.2], [1.5, 2.3, 3.7], [1.05, 2, 5.1], [0.6, 1.5, 6.4]] : [[1.85, 4, 2.9], [1.2, 3.6, 5.3]];
+  tiers.forEach(([radius, height, y], i) => {
+    const cone = new ConeGeometry(radius, height, sides, 1, false).rotateY(i * 0.7).translate(0, y, 0);
+    parts.push(shade(cone, '#b4c0b8', '#ffffff'));
+  });
+  return mergeGeometries(parts);
+}
+
+function roundTree(detailed: boolean): BufferGeometry {
+  const detail = detailed ? 1 : 0;
+  const parts = [shade(new CylinderGeometry(0.14, 0.24, 2.4, detailed ? 7 : 4, 1).translate(0, 1.1, 0), '#9c7b62', '#8a6b55')];
+  const puffs = detailed
+    ? [[0, 3.6, 0, 1.6], [0.95, 3, 0.4, 1.1], [-0.8, 3.1, -0.55, 1.15], [0.1, 4.6, -0.2, 1.1]]
+    : [[0, 3.7, 0, 1.95]];
+  puffs.forEach(([x, y, z, r], i) => {
+    const puff = wobble(new IcosahedronGeometry(r, detail), 0.13, i + 1).translate(x, y, z);
+    parts.push(shade(puff, '#b9b9ac', '#ffffff'));
+  });
+  return mergeGeometries(parts);
+}
+
+function blob(radius: number, squash: number, detail: number, rough: number, seed: number): BufferGeometry {
+  const shape = wobble(new IcosahedronGeometry(radius, detail), rough, seed);
+  return shade(shape.scale(1, squash / 0.5, 0.85).translate(0, squash * 0.45, 0), '#b4b0aa', '#ffffff');
+}
+
+/** Pushes matching vertices by the same random amount, so faces stay joined. */
+function wobble(geometry: BufferGeometry, amount: number, seed: number): BufferGeometry {
+  const pos = geometry.attributes.position;
+  const random = seededRandom(seed);
+  const pushes = new Map<string, number>();
+  const v = new Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const key = `${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`;
+    if (!pushes.has(key)) pushes.set(key, 1 + (random() - 0.5) * 2 * amount);
+    v.multiplyScalar(pushes.get(key)!);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  return geometry;
+}
+
+function grass(): BufferGeometry {
+  const blades = new BladeBuilder();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + (i % 2) * 0.4;
+    blades.blade(Math.cos(a), Math.sin(a), 0.05, 0.03, 0.1 + (i % 3) * 0.05, 0.24 + (i % 2) * 0.13);
+  }
+  return blades.build('#c9c9b4', '#ffffff');
+}
+
+function flower(): BufferGeometry {
+  const stem = new BladeBuilder();
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    stem.blade(Math.cos(a), Math.sin(a), 0.01, 0.015, 0.01, 0.34);
+  }
+  const petals = new ConeGeometry(0.085, 0.05, 6, 1, true).rotateX(Math.PI).translate(0, 0.36, 0);
+  const heart = new IcosahedronGeometry(0.032, 0).translate(0, 0.375, 0);
+  return mergeGeometries([stem.build('#8c9c78', '#a5b488'), shade(petals, '#ececec', '#ffffff'), shade(heart, '#ffe0a0', '#ffe9b8')]);
+}
+
+class BladeBuilder {
+  private readonly vertices: number[] = [];
+
+  /** A thin triangle leaning outward. Both windings, so it shows from either side. */
+  blade(cos: number, sin: number, offset: number, halfWidth: number, lean: number, height: number): void {
+    const x = cos * offset;
+    const z = sin * offset;
+    const px = -sin * halfWidth;
+    const pz = cos * halfWidth;
+    const tip = [cos * (offset + lean), height, sin * (offset + lean)];
+    this.vertices.push(x - px, 0, z - pz, x + px, 0, z + pz, ...tip);
+    this.vertices.push(x + px, 0, z + pz, x - px, 0, z - pz, ...tip);
+  }
+
+  build(bottom: string, top: string): BufferGeometry {
+    const geometry = new BufferGeometry();
+    const count = this.vertices.length / 3;
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.vertices), 3));
+    const shaded = shade(geometry, bottom, top);
+    // Upward normals light the blades like the ground beneath them.
+    const normals = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) normals[i * 3 + 1] = 1;
+    shaded.setAttribute('normal', new BufferAttribute(normals, 3));
+    return shaded;
+  }
+}

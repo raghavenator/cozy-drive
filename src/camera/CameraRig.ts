@@ -10,9 +10,10 @@ export type CameraMode = 'chase' | 'hood';
 
 /** Owns the camera: chase, hood and free-orbit photo mode. */
 export class CameraRig {
-  readonly camera = new PerspectiveCamera(cameraConfig.chase.fov, 1, 0.1, 1500);
+  readonly camera = new PerspectiveCamera(cameraConfig.chase.fov, 1, 0.2, 2600);
   mode: CameraMode = 'chase';
 
+  private arrival: { center: Vector3; angle: number; ease: number } | null = null;
   private orbit: OrbitControls | null = null;
   private yaw = 0;
   private focusY = 0;
@@ -34,6 +35,17 @@ export class CameraRig {
 
   get photoMode(): boolean {
     return this.orbit !== null;
+  }
+
+  /** Pull back into a slow orbit around a point. Pass null to return to the car. */
+  setArrival(center: Vector3 | null): void {
+    if (!center) {
+      this.arrival = null;
+      return;
+    }
+    const { position } = this.camera;
+    this.camera.getWorldDirection(this.look).multiplyScalar(14).add(position);
+    this.arrival = { center, angle: Math.atan2(position.x - center.x, position.z - center.z), ease: 0 };
   }
 
   cycle(): void {
@@ -75,6 +87,10 @@ export class CameraRig {
       this.keepAboveGround(0.3);
       return;
     }
+    if (this.arrival) {
+      this.placeArrival(this.arrival, dt);
+      return;
+    }
     // Keep both cameras warm so switching never swoops.
     this.trackChase(car, physics, dt);
     this.smoothRotation.slerp(car.quaternion, 1 - Math.exp(-cameraConfig.hood.smoothing * dt));
@@ -85,6 +101,24 @@ export class CameraRig {
     else this.placeHood(car, physics);
 
     this.camera.fov = damp(this.camera.fov, lerp(view.fov, view.fovAtSpeed, fast), cameraConfig.fovFollow, dt);
+    this.camera.updateProjectionMatrix();
+  }
+
+  private placeArrival(a: { center: Vector3; angle: number; ease: number }, dt: number): void {
+    const c = cameraConfig.arrival;
+    const { position } = this.camera;
+    // Ramp the easing itself, so the move starts without a jerk.
+    a.ease = damp(a.ease, c.ease, 0.8, dt);
+    a.angle += c.orbitSpeed * dt;
+    position.x = damp(position.x, a.center.x + Math.sin(a.angle) * c.radius, a.ease, dt);
+    position.z = damp(position.z, a.center.z + Math.cos(a.angle) * c.radius, a.ease, dt);
+    position.y = damp(position.y, a.center.y + c.height, a.ease, dt);
+    this.keepAboveGround(2);
+    this.look.x = damp(this.look.x, a.center.x, a.ease, dt);
+    this.look.y = damp(this.look.y, a.center.y + c.lookHeight, a.ease, dt);
+    this.look.z = damp(this.look.z, a.center.z, a.ease, dt);
+    this.camera.lookAt(this.look);
+    this.camera.fov = damp(this.camera.fov, c.fov, 1, dt);
     this.camera.updateProjectionMatrix();
   }
 

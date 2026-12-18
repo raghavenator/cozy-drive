@@ -1,0 +1,61 @@
+import type { EnvironmentConfig } from './types';
+
+/** Stand-in scenery for Phase 2. The Northern Lights Tundra follows in Phase 3. */
+export const greenHills: EnvironmentConfig = {
+  id: 'green-hills',
+  name: 'Green Hills',
+  destination: 'the lookout',
+  terrain: {
+    layers: [
+      { size: 450, height: 20 },
+      { size: 150, height: 5.5 },
+      { size: 46, height: 0.8 },
+      { size: 11, height: 0.07 },
+    ],
+    goalHill: { size: 240, height: 24 },
+    surface: 'grass',
+    colorLow: '#9db07c',
+    colorHigh: '#d0c48f',
+    colorSteep: '#a8987c',
+  },
+  trail: {
+    length: 1500,
+    wander: 130,
+    halfWidth: 3.1,
+    surface: 'gravel',
+    color: '#d3b48a',
+    rutColor: '#b08f68',
+  },
+  plants: [
+    { kind: 'pine', density: 34, scale: [0.8, 1.6], tints: ['#7f9f80', '#8fae84', '#6f9285'], clumping: 0.95, trailGap: 8, solid: 0.35, sway: 0.5 },
+    { kind: 'roundTree', density: 9, scale: [0.8, 1.35], tints: ['#b3c27c', '#d9b873', '#e0a271', '#a3bd7f'], clumping: 0.6, trailGap: 8, solid: 0.4, sway: 0.6 },
+    { kind: 'rock', density: 4, scale: [0.5, 2], tints: ['#b5aa9c', '#a39c94', '#c2b29b'], clumping: 0, trailGap: 6, solid: 0.75, sway: 0 },
+    { kind: 'bush', density: 12, scale: [0.6, 1.3], tints: ['#93a873', '#a9b277', '#86a07a'], clumping: 0.5, trailGap: 5, solid: 0, sway: 0.5 },
+    { kind: 'grass', density: 2600, scale: [1.1, 2.4], tints: ['#93a870', '#a9b87a', '#86a06c', '#cbbc86'], clumping: 0.15, trailGap: 3.4, solid: 0, sway: 1.4 },
+    { kind: 'flower', density: 420, scale: [1, 1.8], tints: ['#fff3dd', '#f2c46d', '#e89a8b', '#b7a3d6'], clumping: 0.9, trailGap: 3.8, solid: 0, sway: 1.2 },
+  ],
+  wind: 1,
+  markerColor: '#ffb84a',
+  day: {
+    sunDirection: [0.6, 0.62, -0.5],
+    skyTop: '#7fb0c9',
+    skyHorizon: '#f3dcc0',
+    sun: '#ffe2b8',
+    sunIntensity: 2.5,
+    ambientSky: '#cfe3ee',
+    ambientGround: '#b3a58c',
+    ambientIntensity: 2.3,
+    fogDensity: 0.0016,
+  },
+  night: {
+    sunDirection: [0.5, 0.7, 0.4],
+    skyTop: '#141d38',
+    skyHorizon: '#34456a',
+    sun: '#8fb0e8',
+    sunIntensity: 0.8,
+    ambientSky: '#7c8fc0',
+    ambientGround: '#4a5068',
+    ambientIntensity: 0.9,
+    fogDensity: 0.0024,
+  },
+};

@@ -2,9 +2,9 @@ import {
   BackSide, Color, DirectionalLight, FogExp2, HemisphereLight, Mesh, type Scene, ShaderMaterial,
   SphereGeometry, Vector3,
 } from 'three';
-import { type LightingPreset, testGroundConfig } from '../config/testGround';
+import type { LightingPreset } from '../environments/types';
 
-const SHADOW_RANGE = 45;
+const SHADOW_RANGE = 60;
 const SHADOW_SIZE = 2048;
 
 /** Gradient sky, fog, sun and ambient light from one preset. */
@@ -13,12 +13,12 @@ export class SimpleSky {
   private readonly sun = new DirectionalLight();
   private readonly ambient = new HemisphereLight();
   private readonly dome: Mesh<SphereGeometry, ShaderMaterial>;
-  private readonly sunDirection = new Vector3(...testGroundConfig.sunDirection).normalize();
+  private readonly sunDirection = new Vector3(0, 1, 0);
   private readonly snapped = new Vector3();
 
   constructor(scene: Scene) {
     this.dome = new Mesh(
-      new SphereGeometry(900, 32, 20),
+      new SphereGeometry(2000, 32, 20),
       new ShaderMaterial({
         side: BackSide,
         depthWrite: false,
@@ -61,6 +61,7 @@ export class SimpleSky {
   }
 
   apply(p: LightingPreset): void {
+    this.sunDirection.set(...p.sunDirection).normalize();
     this.dome.material.uniforms.top.value.set(p.skyTop);
     this.dome.material.uniforms.horizon.value.set(p.skyHorizon);
     this.fog.color.set(p.skyHorizon);
@@ -70,6 +71,10 @@ export class SimpleSky {
     this.ambient.color.set(p.ambientSky);
     this.ambient.groundColor.set(p.ambientGround);
     this.ambient.intensity = p.ambientIntensity;
+  }
+
+  setFog(density: number): void {
+    this.fog.density = density;
   }
 
   /** Keep the sky around the camera and the shadow area around the car. */
