@@ -9,7 +9,9 @@ export class Input {
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || Input.isTyping(e.target)) return;
-      if (Input.captured.has(e.code)) e.preventDefault();
+      // Space must still press a focused button or switch.
+      const control = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+      if (Input.captured.has(e.code) && !control) e.preventDefault();
       this.held.add(e.code);
       if (!e.repeat) this.handlers.get(e.code)?.();
     });

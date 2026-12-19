@@ -105,6 +105,7 @@ export class Game {
       onCamera: () => this.canAct() && this.rig.cycle(),
       onPhoto: () => this.photoPressed(),
       onReset: () => this.canAct() && this.physics.resetUpright(),
+      onHeadlights: () => this.setHeadlights(!this.headlights),
     });
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
     this.menu = new PauseMenu(ui, {
@@ -115,6 +116,7 @@ export class Game {
       onVehicle: (vehicle) => this.changeVehicle(vehicle),
       onTitle: () => this.showTitle(),
       onRestart: () => this.startDrive(),
+      onHeadlights: (on) => this.setHeadlights(on),
       onSettings: () => this.applySettings(),
     });
     this.title = new TitleScreen(ui, {
@@ -375,6 +377,8 @@ export class Game {
 
   private setHeadlights(on: boolean): void {
     this.headlights = on;
+    this.menu.setHeadlights(on);
+    this.touch.setHeadlights(on);
     this.model.setHeadlights(on);
   }
 

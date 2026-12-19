@@ -2,6 +2,8 @@ import { qualityPresets, type QualityId } from '../config/quality';
 import { saveSettings, settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
 import type { VehicleConfig } from '../vehicle/types';
+import { environmentArt, vehicleArt } from './cardArt';
+import { icons } from './icons';
 import { onTap } from './onTap';
 
 export interface PauseMenuHooks {
@@ -12,10 +14,16 @@ export interface PauseMenuHooks {
   onVehicle(vehicle: VehicleConfig): void;
   onTitle(): void;
   onRestart(): void;
+  onHeadlights(on: boolean): void;
   onSettings(): void;
 }
 
-const VOLUMES = [['master', 'Volume'], ['music', 'Music'], ['effects', 'Car'], ['ambience', 'Wind and nature']] as const;
+const VOLUMES = [
+  ['master', 'Volume', 'volume'], ['music', 'Music', 'music'], ['effects', 'Car', 'wheel'], ['ambience', 'Nature', 'wind'],
+] as const;
+const SWITCHES = [
+  ['dayNight', 'Day and night', 'dayNight'], ['rain', 'Soft rain', 'wiper'], ['muted', 'Mute', 'mute'], ['miniature', 'Miniature blur', 'miniature'],
+] as const;
 
 /** Esc menu: resume, change place, sound and graphics. */
 export class PauseMenu {
@@ -36,28 +44,28 @@ export class PauseMenu {
     this.root.setAttribute('aria-label', 'Paused');
     this.root.innerHTML = `
       <div class="pause-card">
-        <h1>Paused</h1>
-        <div class="row">
-          <button data-action="resume" class="primary">Resume</button>
-          <button data-action="restart">Back to the start</button>
-          <button data-action="title">Title screen</button>
-        </div>
+        <header>
+          <h1>Paused</h1>
+          <button data-action="resume" class="primary">${icons.play}Resume</button>
+          <button data-action="restart">${icons.flag}Back to the start</button>
+          <button data-action="title">${icons.home}Title screen</button>
+        </header>
         <div class="columns"><div>
-        <h2>Where to drive</h2>
-        <div class="row">${hooks.environments.map((e) => `<button data-env="${e.id}">${e.name}</button>`).join('')}</div>
-        <h2>Car</h2>
-        <div class="row">${hooks.vehicles.map((v) => `<button data-vehicle="${v.id}">${v.name}</button>`).join('')}</div>
-        <h2>Sky</h2>
-        <label>Day and night<input type="checkbox" data-check="dayNight"></label>
-        <label data-rain>Soft rain<input type="checkbox" data-check="rain"></label>
+          <h2>Where to drive</h2>
+          <div class="cards places">${hooks.environments.map((e) => `<button class="card" data-env="${e.id}">${environmentArt(e)}<b>${e.name}</b></button>`).join('')}</div>
+          <h2>Car</h2>
+          <div class="cards cars">${hooks.vehicles.map((v) => `<button class="card" data-vehicle="${v.id}">${vehicleArt(v)}<b>${v.name}</b></button>`).join('')}</div>
         </div><div>
-        <h2>Sound</h2>
-        ${VOLUMES.map(([key, label]) => `<label>${label}<input type="range" min="0" max="1" step="0.01" data-volume="${key}"></label>`).join('')}
-        <label>Mute<input type="checkbox" data-check="muted"></label>
-        <h2>Graphics</h2>
-        <div class="row">${Object.keys(qualityPresets).map((q) => `<button data-quality="${q}">${q[0].toUpperCase()}${q.slice(1)}</button>`).join('')}</div>
-        <label>Miniature blur<input type="checkbox" data-check="miniature"></label>
+          <h2>Sound</h2>
+          ${VOLUMES.map(([key, label, icon]) => `<label class="slider">${icons[icon]}<span>${label}</span><input type="range" min="0" max="1" step="0.01" data-volume="${key}"></label>`).join('')}
+          <h2>Graphics</h2>
+          <div class="segments">${Object.keys(qualityPresets).map((q) => `<button data-quality="${q}">${q[0].toUpperCase()}${q.slice(1)}</button>`).join('')}</div>
         </div></div>
+        <h2>Switches</h2>
+        <div class="switches">
+          <label class="switch lamp"><input type="checkbox" data-lights>${icons.lowBeam}<span>Headlights</span></label>
+          ${SWITCHES.map(([key, label, icon]) => `<label class="switch"${key === 'rain' ? ' data-rain' : ''}><input type="checkbox" data-check="${key}">${icons[icon]}<span>${label}</span></label>`).join('')}
+        </div>
       </div>`;
     parent.append(this.button, this.root);
 
@@ -82,10 +90,16 @@ export class PauseMenu {
     this.button.inert = !visible;
   }
 
+  setHeadlights(on: boolean): void {
+    this.root.querySelector<HTMLInputElement>('[data-lights]')!.checked = on;
+  }
+
   /** Match the controls to the current settings. */
   refresh(env?: EnvironmentConfig, vehicle?: VehicleConfig): void {
     for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-volume]')) {
-      input.value = String(settings[input.dataset.volume as 'master']);
+      const value = settings[input.dataset.volume as 'master'];
+      input.value = String(value);
+      input.style.setProperty('--fill', `${value * 100}%`);
     }
     for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-check]')) {
       input.checked = settings[input.dataset.check as 'muted'];
@@ -101,7 +115,8 @@ export class PauseMenu {
   }
 
   private click(target: HTMLElement): void {
-    const { action, env, vehicle, quality } = target.dataset;
+    // Clicks can land on the picture or icon inside a button.
+    const { action, env, vehicle, quality } = target.closest('button')?.dataset ?? {};
     if (target === this.root || action === 'resume') this.setOpen(false);
     else if (action === 'restart') {
       this.setOpen(false);
@@ -122,6 +137,10 @@ export class PauseMenu {
   }
 
   private change(input: HTMLInputElement): void {
+    if ('lights' in input.dataset) {
+      this.hooks.onHeadlights(input.checked);
+      return;
+    }
     if (input.dataset.volume) settings[input.dataset.volume as 'master'] = Number(input.value);
     if (input.dataset.check) settings[input.dataset.check as 'muted'] = input.checked;
     this.commit();

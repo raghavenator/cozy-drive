@@ -256,11 +256,68 @@ body {
 }
 
 .pause-card {
-  width: min(800px, 100%);
+  width: min(820px, 100%);
   box-sizing: border-box;
-  padding: 26px 30px 28px;
-  border-radius: 32px;
-  background: rgba(58, 46, 44, 0.9);
+  padding: 22px 28px 26px;
+  border: 1px solid rgba(255, 246, 230, 0.14);
+  border-radius: 34px;
+  background: linear-gradient(170deg, rgba(78, 60, 54, 0.88), rgba(46, 36, 38, 0.92));
+  box-shadow: 0 24px 60px rgba(20, 14, 16, 0.4);
+  backdrop-filter: blur(14px);
+  transform: translateY(10px) scale(0.985);
+  transition: transform 0.25s ease;
+}
+
+.pause.shown .pause-card {
+  transform: none;
+}
+
+.icon {
+  flex: none;
+  height: 22px;
+}
+
+.pause header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pause h1 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.pause header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 17px 10px 13px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 246, 230, 0.13);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.pause header button:hover {
+  background: rgba(255, 246, 230, 0.26);
+}
+
+.pause header .primary {
+  background: #ffcf74;
+  color: #4a3527;
+}
+
+.pause header .primary:hover {
+  background: #ffe0a0;
 }
 
 .pause .columns {
@@ -269,64 +326,192 @@ body {
   gap: 0 34px;
 }
 
-.pause h1 {
-  margin: 0 0 14px;
-  font-size: 30px;
+/* Sliders spread out to match the height of the pictures beside them. */
+.pause .columns > :last-child {
+  display: flex;
+  flex-direction: column;
+}
+
+.pause .slider {
+  flex: 1;
 }
 
 .pause h2 {
-  margin: 22px 0 8px;
+  margin: 18px 0 8px;
   font-size: 15px;
   font-weight: 700;
-  opacity: 0.75;
+  color: #f1d9b8;
 }
 
-.pause .row {
-  display: flex;
-  flex-wrap: wrap;
+.pause .cards {
   gap: 8px;
 }
 
-.pause .row button {
-  flex: 1 1 auto;
-  padding: 10px 16px;
+.pause .card {
+  padding: 5px 5px 8px;
+  border-radius: 17px;
+}
+
+.pause .card svg {
+  height: 46px;
+  margin-bottom: 5px;
+  border-radius: 13px;
+}
+
+.pause .cars .card {
+  text-align: center;
+}
+
+.pause .card b {
+  padding: 0 4px;
+  font-size: 13.5px;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 22px 62px 1fr;
+  align-items: center;
+  gap: 11px;
+  min-height: 42px;
+  font-weight: 700;
+}
+
+.slider .icon {
+  width: 22px;
+  opacity: 0.8;
+}
+
+.slider input {
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ffcf74 var(--fill, 50%), rgba(255, 246, 230, 0.18) var(--fill, 50%));
+}
+
+.slider input::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #ffcf74 var(--fill, 50%), rgba(255, 246, 230, 0.18) var(--fill, 50%));
+}
+
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 2px 6px rgba(20, 14, 16, 0.4);
+}
+
+.slider input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
   border: 0;
-  border-radius: 16px;
-  background: rgba(255, 246, 230, 0.16);
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: 0 2px 6px rgba(20, 14, 16, 0.4);
+}
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: rgba(24, 18, 20, 0.32);
+}
+
+.segments button {
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
   color: inherit;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
-.pause .row button:hover {
-  background: rgba(255, 246, 230, 0.28);
+.segments button:hover {
+  background: rgba(255, 246, 230, 0.12);
 }
 
-.pause .row button.primary,
-.pause .row button[aria-pressed='true'] {
-  background: #ffd98a;
+.segments button[aria-pressed='true'] {
+  background: #ffe2a6;
   color: #4a3527;
 }
 
-.pause label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 34px;
-  font-weight: 600;
+/* Dashboard switches: the symbol lights up when on. */
+.switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
 }
 
-.pause input[type='range'] {
-  width: 55%;
-  accent-color: #ffd98a;
+.switch {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 11px 6px 10px;
+  border-radius: 18px;
+  background: rgba(24, 18, 20, 0.32);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
 
-.pause input[type='checkbox'] {
-  width: 22px;
-  height: 22px;
-  accent-color: #ffd98a;
+.switch:hover {
+  background: rgba(255, 246, 230, 0.14);
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch .icon {
+  height: 28px;
+  opacity: 0.6;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.switch:has(:checked) {
+  background: rgba(255, 207, 116, 0.2);
+  box-shadow: inset 0 0 0 2px rgba(255, 207, 116, 0.75);
+}
+
+.switch :checked ~ .icon {
+  color: #ffcf74;
+  opacity: 1;
+}
+
+.switch.lamp:has(:checked) {
+  background: rgba(126, 224, 138, 0.16);
+  box-shadow: inset 0 0 0 2px rgba(126, 224, 138, 0.7);
+}
+
+.switch.lamp :checked ~ .icon {
+  color: #8dea98;
+}
+
+.switch:has(:focus-visible) {
+  outline: 3px solid var(--cream);
+  outline-offset: 2px;
 }
 
 .pause :focus-visible,
@@ -541,7 +726,7 @@ body {
 }
 
 .touch-controls button:active,
-.touch-controls .held {
+.touch-controls .stick.held {
   background: rgba(255, 246, 230, 0.36);
 }
 
@@ -594,12 +779,46 @@ body {
   position: absolute;
   right: calc(30px + var(--safe-r));
   bottom: calc(44px + var(--safe-b));
-  width: 88px;
-  height: 88px;
+  width: 92px;
+  height: 92px;
+  border: 3px solid rgba(255, 246, 230, 0.4);
   border-radius: 50%;
-  font-size: 15px;
-  line-height: 1.15;
+  background: radial-gradient(circle at 50% 32%, rgba(104, 84, 74, 0.78), rgba(42, 32, 32, 0.78));
   touch-action: none;
+  transition: transform 0.12s ease, color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.touch-brake .icon {
+  height: 44px;
+}
+
+/* Pressed in and lit red, like the warning light in a real car. */
+#ui .touch-brake.held {
+  transform: scale(0.93);
+  border-color: #ff6a58;
+  color: #ff7a68;
+  box-shadow: 0 0 22px rgba(255, 90, 70, 0.5), inset 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+#ui .touch-lights {
+  position: absolute;
+  right: calc(48px + var(--safe-r));
+  bottom: calc(150px + var(--safe-b));
+  width: 56px;
+  height: 56px;
+  border: 2px solid rgba(255, 246, 230, 0.3);
+  border-radius: 50%;
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.touch-lights .icon {
+  height: 27px;
+}
+
+#ui .touch-lights[aria-pressed='true'] {
+  border-color: #7ee08a;
+  color: #8dea98;
+  box-shadow: 0 0 16px rgba(126, 224, 138, 0.4);
 }
 
 /* Beside the menu button on wide screens, below it on tall ones. */
@@ -747,8 +966,22 @@ body {
   }
 
   .pause-card {
-    padding: 20px 18px 22px;
-    border-radius: 26px;
+    padding: 16px 14px 18px;
+    border-radius: 28px;
+  }
+
+  .pause h1 {
+    flex-basis: 40%;
+  }
+
+  .pause header button {
+    flex: 1 1 40%;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .switches {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .arrival {

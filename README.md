@@ -31,7 +31,7 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | P | Photo mode: freezes the car, drag to orbit, scroll to zoom |
 | Esc | Menu: change place or car, day and night, rain, sound, graphics quality |
 
-On a phone or tablet, push the on-screen stick where you want to go (down brakes, then reverses) and hold the round button for the handbrake. Reset, camera, photo mode and the menu are at the top right. The stick's feel is set in `src/config/touch.ts`.
+On a phone or tablet, push the on-screen stick where you want to go (down brakes, then reverses) and hold the round button with the parking brake symbol for the handbrake. The headlights button is above it. Reset, camera, photo mode and the menu are at the top right. The stick's feel is set in `src/config/touch.ts`.
 | ` | Tuning panel |
 
 ## Where to tweak things

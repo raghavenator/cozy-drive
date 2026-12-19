@@ -1,24 +1,17 @@
 import { touchConfig } from '../config/touch';
 import { stickToDrive } from '../core/stick';
 import type { DriveKeys } from '../vehicle/DriveInput';
+import { icons } from './icons';
 import { onTap } from './onTap';
 
 export interface TouchHooks {
   onCamera(): void;
   onPhoto(): void;
   onReset(): void;
+  onHeadlights(): void;
 }
 
 export type TouchMode = 'drive' | 'photo' | 'hidden';
-
-const icon = (path: string) =>
-  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-
-const ICONS = {
-  view: icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>'),
-  photo: icon('<path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.3"/>'),
-  reset: icon('<path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M4.5 4.5v4h4"/>'),
-};
 
 /**
  * On-screen joystick and buttons. They show on touch screens,
@@ -30,6 +23,7 @@ export class TouchControls {
   private readonly stick: HTMLElement;
   private readonly knob: HTMLElement;
   private readonly brake: HTMLElement;
+  private readonly lights: HTMLElement;
   private mode: TouchMode = 'hidden';
   private stickId: number | null = null;
   private brakeId: number | null = null;
@@ -43,11 +37,12 @@ export class TouchControls {
     this.root.dataset.mode = this.mode;
     this.root.innerHTML = `
       <div class="stick-zone"><div class="stick"><i></i></div></div>
-      <button class="touch-brake" aria-label="Handbrake">Hand<br>brake</button>
+      <button class="touch-brake" aria-label="Handbrake">${icons.parkingBrake}</button>
+      <button class="touch-lights" aria-label="Headlights" aria-pressed="false">${icons.lowBeam}</button>
       <div class="touch-tools">
-        <button data-tool="onReset" aria-label="Reset car">${ICONS.reset}</button>
-        <button data-tool="onCamera" aria-label="Change camera">${ICONS.view}</button>
-        <button data-tool="onPhoto" aria-label="Photo mode">${ICONS.photo}</button>
+        <button data-tool="onReset" aria-label="Reset car">${icons.reset}</button>
+        <button data-tool="onCamera" aria-label="Change camera">${icons.view}</button>
+        <button data-tool="onPhoto" aria-label="Photo mode">${icons.photo}</button>
       </div>
       <button class="touch-done">Done</button>`;
     parent.append(this.root);
@@ -55,10 +50,12 @@ export class TouchControls {
     this.stick = this.root.querySelector('.stick')!;
     this.knob = this.root.querySelector('.stick i')!;
     this.brake = this.root.querySelector('.touch-brake')!;
+    this.lights = this.root.querySelector('.touch-lights')!;
 
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-tool]')) {
       onTap(button, () => hooks[button.dataset.tool as keyof TouchHooks]());
     }
+    onTap(this.lights, () => hooks.onHeadlights());
     onTap(this.root.querySelector('.touch-done')!, () => hooks.onPhoto());
 
     this.zone.addEventListener('pointerdown', (e) => this.grab(e));
@@ -91,6 +88,10 @@ export class TouchControls {
     this.mode = mode;
     this.root.dataset.mode = mode;
     this.release();
+  }
+
+  setHeadlights(on: boolean): void {
+    this.lights.setAttribute('aria-pressed', String(on));
   }
 
   read(): DriveKeys {
