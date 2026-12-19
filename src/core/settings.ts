@@ -13,6 +13,8 @@ export interface Settings {
   /** Let the time of day drift slowly. */
   dayNight: boolean;
   rain: boolean;
+  /** Touch screens: joystick under the right thumb, buttons on the left. */
+  stickRight: boolean;
   /** Last choices, by id. */
   environment: string;
   vehicle: string;
@@ -22,7 +24,7 @@ const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, environment: '', vehicle: '',
+  dayNight: false, rain: false, stickRight: false, environment: '', vehicle: '',
 };
 
 /** Player choices, remembered between visits. */

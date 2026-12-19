@@ -23,6 +23,7 @@ const VOLUMES = [
 ] as const;
 const SWITCHES = [
   ['dayNight', 'Day and night', 'dayNight'], ['rain', 'Soft rain', 'wiper'], ['muted', 'Mute', 'mute'], ['miniature', 'Miniature blur', 'miniature'],
+  ['stickRight', 'Joystick right', 'stickRight'],
 ] as const;
 
 /** Esc menu: resume, change place, sound and graphics. */
@@ -64,7 +65,7 @@ export class PauseMenu {
         <h2>Switches</h2>
         <div class="switches">
           <label class="switch lamp"><input type="checkbox" data-lights>${icons.lowBeam}<span>Headlights</span></label>
-          ${SWITCHES.map(([key, label, icon]) => `<label class="switch"${key === 'rain' ? ' data-rain' : ''}><input type="checkbox" data-check="${key}">${icons[icon]}<span>${label}</span></label>`).join('')}
+          ${SWITCHES.map(([key, label, icon]) => `<label class="switch${key === 'stickRight' ? ' touch-only' : ''}"${key === 'rain' ? ' data-rain' : ''}><input type="checkbox" data-check="${key}">${icons[icon]}<span>${label}</span></label>`).join('')}
         </div>
       </div>`;
     parent.append(this.button, this.root);

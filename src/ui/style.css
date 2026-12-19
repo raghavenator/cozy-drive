@@ -907,6 +907,53 @@ body {
   }
 }
 
+/* Joystick on the right: everything swaps sides. */
+.stick-right .stick-zone {
+  left: auto;
+  right: 0;
+}
+
+.stick-right .stick {
+  left: calc(100% - 90px - var(--safe-r));
+}
+
+.stick-right #ui .touch-brake {
+  right: auto;
+  left: calc(30px + var(--safe-l));
+}
+
+.stick-right #ui .touch-lights {
+  right: auto;
+  left: calc(48px + var(--safe-l));
+}
+
+.stick-right .touch-tools {
+  right: auto;
+  left: calc(68px + var(--safe-l));
+  flex-direction: row-reverse;
+}
+
+.touch.stick-right .menu-button {
+  right: auto;
+  left: calc(16px + var(--safe-l));
+}
+
+.touch.stick-right .hud-speed {
+  left: auto;
+  right: calc(16px + var(--safe-r));
+}
+
+@media (orientation: portrait) {
+  .stick-right .touch-tools {
+    left: calc(16px + var(--safe-l));
+    flex-direction: column;
+  }
+}
+
+body:not(.touch) .touch-only {
+  display: none;
+}
+
 /* Phones held upright. */
 @media (max-width: 560px) {
   .title-panel {

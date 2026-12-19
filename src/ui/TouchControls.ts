@@ -90,6 +90,11 @@ export class TouchControls {
     this.release();
   }
 
+  /** Swaps the whole touch layout, for steering with the right thumb. */
+  setStickRight(right: boolean): void {
+    document.body.classList.toggle('stick-right', right);
+  }
+
   setHeadlights(on: boolean): void {
     this.lights.setAttribute('aria-pressed', String(on));
   }

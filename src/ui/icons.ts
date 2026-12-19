@@ -13,6 +13,8 @@ export const icons = {
   dayNight: line('0 0 36 28', '<circle cx="18" cy="14" r="5.5"/><path d="M18 8.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor"/><path d="M18 2.500v1.500M18 24v1.500M6.5 14H8M28 14h1.500M9.9 5.9 11 7M25 21l1.1 1.100M9.9 22.1 11 21M25 7l1.1-1.1"/>'),
   mute: line('0 0 36 28', '<path d="M7 11h4.500l6-5v16l-6-5H7ZM23 11l6 6M29 11l-6 6"/>'),
   miniature: line('0 0 36 28', '<path d="M6 5h24M6 23h24" opacity="0.5"/><path d="M8 18v-4l3-.8 2.6-3.700h7l3.4 3.7 4 .8v4Z"/><circle cx="13" cy="18" r="1.8"/><circle cx="23" cy="18" r="1.8"/>'),
+  /** A joystick with an arrow to the right. */
+  stickRight: line('0 0 36 28', '<circle cx="13" cy="14" r="9"/><circle cx="13" cy="14" r="3.6" fill="currentColor"/><path d="M26 14h6.500M29.5 10.500l3.500 3.500-3.500 3.500"/>'),
   volume: line('0 0 24 24', '<path d="M4 9.500h3.500l5-4.200v13.400l-5-4.200H4ZM16 9a4.2 4.2 0 0 1 0 6M18.6 6.300a8 8 0 0 1 0 11.4"/>'),
   music: line('0 0 24 24', '<circle cx="7" cy="17.5" r="2.7"/><circle cx="17" cy="15.5" r="2.7"/><path d="M9.7 17.500V6.500l10-2v11"/>'),
   wheel: line('0 0 24 24', '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.3"/><path d="M3.8 10.5 9.7 12M20.2 10.5 14.3 12M12 14.300v6.2"/>'),

@@ -129,6 +129,7 @@ export class Game {
       },
       onDrive: () => this.leaveTitle(),
     });
+    this.touch.setStickRight(settings.stickRight);
     this.debug = this.createDebugPanel();
     this.applyEnvironment();
     this.showTitle();
@@ -427,6 +428,7 @@ export class Game {
   private applySettings(): void {
     this.audio.applySettings();
     this.post.setMiniature(settings.miniature);
+    this.touch.setStickRight(settings.stickRight);
     if (settings.quality === this.appliedQuality) return;
     this.appliedQuality = settings.quality;
     this.post.setMultisampling(this.quality.multisampling);
