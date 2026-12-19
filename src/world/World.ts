@@ -1,5 +1,6 @@
-import { Group, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
+import { Group, type InstancedMesh, Mesh, type MeshStandardMaterial, Vector3 } from 'three';
 import type { EnvironmentConfig } from '../environments/types';
+import { createBoulders } from './Boulders';
 import { CliffFence } from './CliffFence';
 import { Foliage, type Solid } from './Foliage';
 import { GoalMarker } from './GoalMarker';
@@ -24,6 +25,7 @@ export class World {
   private readonly landmarkSolids: Solid[] = [];
   private readonly ocean: Ocean | null = null;
   private readonly fence: CliffFence | null = null;
+  private readonly boulders: InstancedMesh | null = null;
   private cell = '';
 
   constructor(readonly env: EnvironmentConfig, readonly seed: number, density = 1) {
@@ -40,6 +42,10 @@ export class World {
     this.arrivalView = this.landmarks[1].view ?? 1;
     this.lookout = this.place(this.landmarks[1], goal.x + 11, goal.z + 9);
     this.group.add(this.chunks.group, this.foliage.group, this.marker.group);
+    if (env.trail.climb) {
+      this.boulders = createBoulders(this.terrain, env.trail.climb.rockColor);
+      this.group.add(this.boulders);
+    }
     if (env.terrain.coast) {
       this.ocean = new Ocean(this.terrain.seaLevel!, env.terrain.coast);
       this.fence = new CliffFence(this.terrain);
@@ -67,6 +73,7 @@ export class World {
   forEachSolid(x: number, z: number, visit: (solid: Solid) => void): void {
     this.foliage.forEachSolid(x, z, 5, visit);
     this.landmarkSolids.forEach(visit);
+    this.terrain.climb?.boulders.forEach(visit);
     const edge = this.terrain.edgeSolid(x, z);
     if (edge) visit(edge);
   }
@@ -76,6 +83,11 @@ export class World {
     this.foliage.dispose();
     this.ocean?.dispose();
     this.fence?.dispose();
+    if (this.boulders) {
+      this.boulders.geometry.dispose();
+      (this.boulders.material as MeshStandardMaterial).dispose();
+      this.boulders.dispose();
+    }
     for (const root of [this.marker.group, ...this.landmarks.map((l) => l.group)]) {
       root.traverse((o) => {
         if (!(o instanceof Mesh)) return;

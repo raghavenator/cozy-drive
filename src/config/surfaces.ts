@@ -1,4 +1,4 @@
-export type SurfaceId = 'grass' | 'gravel' | 'snow' | 'packedSnow' | 'ice' | 'sand';
+export type SurfaceId = 'grass' | 'gravel' | 'snow' | 'packedSnow' | 'ice' | 'sand' | 'rock' | 'looseSand';
 
 export interface SurfaceConfig {
   /** Multiplies tyre grip. 1 = the vehicle's own grip value. */
@@ -46,6 +46,18 @@ export const surfaces: Record<SurfaceId, SurfaceConfig> = {
     spray: { color: '#e6f3ff', amount: 0.2 },
     track: { color: '#ffffff', strength: 0.5, fade: 25, gain: 3 },
     sound: { tone: 2100, level: 0.35, crunch: 0.08 },
+  },
+  rock: {
+    grip: 1, drag: 0,
+    spray: { color: '#dcb090', amount: 0.3 },
+    track: { color: '#8f7468', strength: 0.3, fade: 14 },
+    sound: { tone: 900, level: 0.6, crunch: 0.25 },
+  },
+  looseSand: {
+    grip: 0.62, drag: 3,
+    spray: { color: '#e8c49c', amount: 1.3 },
+    track: { color: '#a8825f', strength: 0.9, fade: 40 },
+    sound: { tone: 560, level: 0.9, crunch: 0.5 },
   },
   sand: {
     grip: 0.8, drag: 0.7,

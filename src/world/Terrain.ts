@@ -2,6 +2,7 @@ import { createNoise2D } from 'simplex-noise';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { seededRandom } from '../core/random';
 import type { EnvironmentConfig } from '../environments/types';
+import { Climb } from './Climb';
 import type { Solid } from './Foliage';
 import { HeightGround } from './HeightGround';
 import { Route, routeDistance, type RouteSample } from './Route';
@@ -25,6 +26,8 @@ const FENCE = 3;
 /** The shape of the land: noise hills, frozen lakes, a graded trail and a flat clearing at A and B. */
 export class Terrain {
   readonly route: Route;
+  /** Set where the trail is an off-road climb. */
+  readonly climb: Climb | null = null;
   readonly ground: HeightGround;
   /** Shared smooth noise, -1..1, for colour patches and groves. */
   readonly noise: (x: number, y: number) => number;
@@ -46,6 +49,7 @@ export class Terrain {
     this.goal = { x: offset, z: length };
     this.route = new Route(env.trail, this.noise);
     this.route.grade((x, z) => this.hills(x, z, 1));
+    if (env.trail.climb) this.climb = new Climb(env.trail.climb, length, seed, (z) => this.route.xAt(z));
     for (const { along, side, radius } of env.terrain.lakes) {
       const z = along * length;
       const x = this.route.xAt(z) + side * (radius * 1.12 + 16);
@@ -63,17 +67,23 @@ export class Terrain {
     this.ground = new HeightGround(
       (x, z) => this.heightAt(x, z),
       (x, z) => {
-        if (this.trailDistance(x, z) < halfWidth + 0.3) return trailSurface;
+        if (this.trailDistance(x, z) < halfWidth + 0.3) {
+          const rock = this.rockiness(x, z);
+          return rock > 0.5 ? 'rock' : rock < -0.5 ? 'looseSand' : trailSurface;
+        }
         return this.lakes.length && this.iceDepth(x, z) > 0 ? 'ice' : env.terrain.surface;
       },
     );
   }
 
   heightAt(x: number, z: number): number {
-    const d = this.trailDistance(x, z);
+    const { side } = this.route.sample(x, z, this.sample);
+    const d = routeDistance(this.sample);
     const onTrail = 1 - smoothstep(4.5, 40, d);
     // The trail is smoother than open ground, but not perfectly flat.
     let h = this.wildHeight(x, z, 1 - onTrail * 0.7);
+    const rise = this.riseAt(x, z, d);
+    if (this.climb) h += this.climb.shelf(side, z);
     if (onTrail > 0) {
       const bumps = this.env.terrain.layers[this.env.terrain.layers.length - 1];
       const ripple = this.noise(x / bumps.size, z / bumps.size) * bumps.height * 0.5;
@@ -81,6 +91,7 @@ export class Terrain {
     }
     h = this.flatten(h, x, z, 0, 0);
     h = this.flatten(h, x, z, this.goal.x, this.goal.z);
+    if (this.climb) h += rise + this.climb.bump(side, z);
 
     if (this.seaLevel !== null) {
       // Land never dips near the water, however deep the valley.
@@ -139,6 +150,20 @@ export class Terrain {
   private edgeOffset(z: number): number {
     const { distance, wobble } = this.env.terrain.coast!;
     return distance + wobble * (this.noise(z / 170, 33.1) + 0.3 * this.noise(z / 45, 8.7));
+  }
+
+  /** Metres gained by the climb here. The terraces wander away from the trail, so they do not run in straight lines. */
+  riseAt(x: number, z: number, trailDistance = this.trailDistance(x, z)): number {
+    if (!this.climb) return 0;
+    const stray = smoothstep(35, 160, trailDistance);
+    return this.climb.rise(z + stray * 75 * this.noise(x / 260 + 9, z / 260));
+  }
+
+  /** What the climb shows on the trail: 1 = bare rock, -1 = deep loose sand, 0 = neither. */
+  rockiness(x: number, z: number): number {
+    if (!this.climb) return 0;
+    const { side } = this.route.sample(x, z, this.sample);
+    return this.climb.rock(side, z) - this.climb.loose(side, z);
   }
 
   trailDistance(x: number, z: number): number {

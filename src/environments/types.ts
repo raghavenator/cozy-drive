@@ -154,6 +154,22 @@ export interface PlantConfig {
   sway: number;
 }
 
+export interface ClimbConfig {
+  /** Metres gained from A to B. */
+  height: number;
+  /** Steep pitches on the way up, with an easier stretch after each. */
+  pitches: number;
+  /** 0..1, share of each stretch that is steep. Smaller = steeper. */
+  steepShare: number;
+  /** Metres the land rises on one side of the trail and falls away on the other. */
+  shelf: number;
+  /** Metres from one obstacle to the next. */
+  spacing: number;
+  /** Size of the obstacles. 1 = as designed, 0 = none. */
+  toughness: number;
+  rockColor: string;
+}
+
 export interface EnvironmentConfig {
   id: string;
   name: string;
@@ -193,6 +209,8 @@ export interface EnvironmentConfig {
     surface: SurfaceId;
     color: string;
     rutColor: string;
+    /** Turns the trail into an off-road climb with rocky obstacles. */
+    climb?: ClimbConfig;
   };
   /** Glittering snow and snow-covered roofs. */
   snowy: boolean;

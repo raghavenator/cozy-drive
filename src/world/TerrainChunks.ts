@@ -11,6 +11,8 @@ import type { Terrain } from './Terrain';
 
 export const CHUNK_SIZE = 96;
 
+/** Finer grid near the car where the trail has rocky obstacles. */
+const CLIMB_CELLS = 112;
 /** Grid cells per chunk side, finest first, and how many chunks away each reaches. */
 const LODS = [
   { cells: 64, reach: 1.6 },
@@ -26,12 +28,15 @@ export class TerrainChunks {
   readonly group = new Group();
   private readonly chunks = new Map<string, Chunk>();
   private queue: { cx: number; cz: number; lod: number; distance: number }[] = [];
-  private readonly indices = LODS.map(({ cells }) => gridIndex(cells + 2));
+  private readonly cells: number[];
+  private readonly indices: BufferAttribute[];
   private readonly material: MeshStandardMaterial;
   private readonly sample: RouteSample = { side: 0, past: 0 };
 
   constructor(private readonly terrain: Terrain) {
     this.material = groundMaterial(terrain);
+    this.cells = LODS.map(({ cells }, i) => (terrain.climb && i === 0 ? CLIMB_CELLS : cells));
+    this.indices = this.cells.map((cells) => gridIndex(cells + 2));
   }
 
   /** Call when the car enters a new chunk. Queues whatever is missing. */
@@ -93,7 +98,7 @@ export class TerrainChunks {
     const high = new Color(colorHigh);
     const steep = new Color(colorSteep);
     const color = new Color();
-    const { cells } = LODS[lod];
+    const cells = this.cells[lod];
     const cell = CHUNK_SIZE / cells;
     const side = cells + 3;
     const count = side * side;
@@ -117,7 +122,7 @@ export class TerrainChunks {
     const normal = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
-    const trail = new Float32Array(count * 3);
+    const trail = new Float32Array(count * 4);
     const skirt = cell * 0.8 + 0.5;
     const n = new Vector3();
     for (let j = 0; j < side; j++) {
@@ -139,15 +144,16 @@ export class TerrainChunks {
         const wx = ox + x;
         const wz = oz + z;
         const patch = 0.5 + 0.35 * terrain.noise(wx / 95, wz / 95) + 0.15 * terrain.noise(wx / 27, wz / 27);
-        color.lerpColors(low, high, clamp(patch + h * 0.008, 0, 1));
+        color.lerpColors(low, high, clamp(patch + (h - terrain.riseAt(wx, wz)) * 0.008, 0, 1));
         color.lerp(steep, smoothstep(0.1, 0.26, 1 - n.y)).toArray(colors, k * 3);
 
         uv[k * 2] = wx / 20;
         uv[k * 2 + 1] = wz / 20;
         terrain.route.sample(wx, wz, this.sample);
-        trail[k * 3] = this.sample.side;
-        trail[k * 3 + 1] = this.sample.past;
-        trail[k * 3 + 2] = terrain.hasLakes ? terrain.iceDepth(wx, wz) : -10;
+        trail[k * 4] = this.sample.side;
+        trail[k * 4 + 1] = this.sample.past;
+        trail[k * 4 + 2] = terrain.hasLakes ? terrain.iceDepth(wx, wz) : -10;
+        trail[k * 4 + 3] = terrain.rockiness(wx, wz);
       }
     }
 
@@ -156,7 +162,7 @@ export class TerrainChunks {
     geometry.setAttribute('normal', new BufferAttribute(normal, 3));
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.setAttribute('uv', new BufferAttribute(uv, 2));
-    geometry.setAttribute('trail', new BufferAttribute(trail, 3));
+    geometry.setAttribute('trail', new BufferAttribute(trail, 4));
     geometry.setIndex(this.indices[lod]);
     const half = CHUNK_SIZE / 2;
     geometry.boundingSphere = new Sphere(
@@ -189,13 +195,14 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
     Object.assign(shader.uniforms, auroraLight);
     shader.uniforms.uTrailColor = { value: new Color(trail.color) };
     shader.uniforms.uRutColor = { value: new Color(trail.rutColor) };
+    shader.uniforms.uRockColor = { value: new Color(trail.climb?.rockColor ?? trail.color) };
     shader.uniforms.uHalfWidth = { value: trail.halfWidth };
     shader.uniforms.uSea = { value: terrain.seaLevel ?? 0 };
     shader.uniforms.uTime = skyLight.uTime;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 trail;
-        varying vec3 vTrail;
+        attribute vec4 trail;
+        varying vec4 vTrail;
         varying vec3 vGround;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vTrail = trail;
@@ -210,7 +217,8 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
         uniform float uIceGlow;
         uniform float uSea;
         uniform float uTime;
-        varying vec3 vTrail;
+        varying vec4 vTrail;
+        uniform vec3 uRockColor;
         varying vec3 vGround;
         ${auroraMapGlsl}
         float hash(vec2 p) {
@@ -256,6 +264,18 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
           diffuseColor.rgb = mix(diffuseColor.rgb, ice, iceAmount);
           diffuseColor.rgb = mix(diffuseColor.rgb, soil, dirt * (1.0 - middle));
           iceAmount *= 1.0 - dirt;
+          ${trail.climb ? `
+          // Bare rock in thin layers. The lines follow the height, so they show the shape of each ledge.
+          float layer = vGround.y * 3.2 + smoothNoise(vGround.xz * 0.3) * 3.0;
+          float band = smoothstep(0.0, 0.3, abs(fract(layer * 0.5) - 0.5) * 2.0);
+          band *= 0.75 + 0.25 * smoothNoise(vGround.xz * 1.3);
+          vec3 stone = uRockColor * (0.8 + 0.25 * band) * mix(vec3(1.0), grain, 0.6);
+          float bare = smoothstep(0.3, 0.6, vTrail.w + (smoothNoise(vGround.xz * 0.7) - 0.5) * 0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, stone, bare);
+          // Deep sand: pale, with wind ripples across it.
+          float ripple = 0.5 + 0.5 * sin(vGround.z * 9.0 + vGround.x * 2.0 + smoothNoise(vGround.xz * 0.6) * 6.0);
+          vec3 dune = uTrailColor * (0.98 + 0.14 * ripple * (1.0 - smoothstep(15.0, 60.0, range)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, dune, smoothstep(0.2, 0.7, -vTrail.w));` : ''}
           ${coast ? `
           // Layered rock on the cliffs, dark where wet, with surf breaking at the foot.
           float above = vGround.y - uSea;
@@ -291,7 +311,7 @@ function groundMaterial(terrain: Terrain): MeshStandardMaterial {
           totalEmissiveRadiance += vec3(0.75, 0.88, 1.0) * step(0.998, glint) * near * (1.0 - iceAmount) * 0.7;` : ''}
         }`);
   };
-  material.customProgramCacheKey = () => `ground-${snowy}-${coast}`;
+  material.customProgramCacheKey = () => `ground-${snowy}-${coast}-${!!trail.climb}`;
   return material;
 }
 

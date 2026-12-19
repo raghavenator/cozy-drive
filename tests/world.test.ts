@@ -48,7 +48,8 @@ describe.each(environments)('$id', (env) => {
       const rise = t.heightAt(t.route.xAt(z + 4), z + 4) - t.heightAt(t.route.xAt(z), z);
       steepest = Math.max(steepest, Math.abs(rise) / 4);
     }
-    expect(steepest).toBeLessThan(0.35);
+    // The climb is steep on purpose, but any car should manage it.
+    expect(steepest).toBeLessThan(env.trail.climb ? 0.8 : 0.35);
   });
 
   it.each(SEEDS)('seed %i: the land has no cliffs or steps', (seed) => {
@@ -87,6 +88,26 @@ describe.each(environments)('$id', (env) => {
     }
   });
 
+  it.runIf(env.trail.climb).each(SEEDS)('seed %i: no car is ever stranded on the climb', (seed) => {
+    const t = new Terrain(env, seed);
+    for (const config of vehicles) {
+      for (let start = 70; start < env.trail.length - 70; start += 23) {
+        const car = new VehiclePhysics(config, t.ground);
+        const input = new DriveInput();
+        const line = (z: number) => t.route.xAt(z) + t.climb!.lineAt(z);
+        car.placeAt(line(start), start, Math.atan2(line(start + 3) - line(start), 3));
+        for (let i = 0; i < 12 / DT && car.position.z - start < 9; i++) {
+          const z = car.position.z + 8;
+          const error = wrapAngle(Math.atan2(line(z) - car.position.x, z - car.position.z) - Math.atan2(car.forward.x, car.forward.z));
+          input.update({ pedal: car.forwardSpeed < 7 ? 1 : 0, steer: clamp(-error * 3, -1, 1), handbrake: 0 }, car.forwardSpeed, DT);
+          car.step(DT, input);
+          for (const b of t.climb!.boulders) car.pushFrom(b.x, b.z, b.radius);
+        }
+        expect(car.position.z - start, `${config.id} from ${start}`).toBeGreaterThan(8);
+      }
+    }
+  }, 30000);
+
   it.each(SEEDS)('seed %i: every car can follow the trail from A to B', (seed) => {
     const t = new Terrain(env, seed);
     for (const config of vehicles) {
@@ -95,21 +116,24 @@ describe.each(environments)('$id', (env) => {
       let time = 0;
       let minUp = 1;
       let left = Infinity;
-      while (time < 300 && left > 16) {
+      while (time < (t.climb ? 420 : 300) && left > 16) {
         // A simple driver: look ahead on the trail and steer for it.
         const z = car.position.z + 12 + car.forwardSpeed * 0.6;
-        const want = Math.atan2(t.route.xAt(z) - car.position.x, z - car.position.z);
+        const want = Math.atan2(t.route.xAt(z) + (t.climb?.lineAt(z) ?? 0) - car.position.x, z - car.position.z);
         const error = wrapAngle(want - Math.atan2(car.forward.x, car.forward.z));
         // Ease off for bends, as a person would.
-        const pedal = car.forwardSpeed < 22 - 24 * Math.min(Math.abs(error), 0.5) ? 1 : 0;
+        const cruise = t.climb ? 11 : 22;
+        const pedal = car.forwardSpeed < cruise - cruise * 1.1 * Math.min(Math.abs(error), 0.5) ? 1 : 0;
         input.update({ pedal, steer: clamp(-error * 3, -1, 1), handbrake: 0 }, car.forwardSpeed, DT);
         car.step(DT, input);
+        for (const b of t.climb?.boulders ?? []) car.pushFrom(b.x, b.z, b.radius);
         time += DT;
         minUp = Math.min(minUp, car.up.y);
         left = Math.hypot(t.goal.x - car.position.x, t.goal.z - car.position.z);
       }
       expect(left).toBeLessThanOrEqual(16);
-      expect(minUp).toBeGreaterThan(0.75);
+      // Ledges on a steep pitch tip the car further than a smooth trail does.
+      expect(minUp).toBeGreaterThan(env.trail.climb ? 0.6 : 0.75);
     }
   });
 });

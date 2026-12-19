@@ -180,7 +180,11 @@ export class Foliage {
       const clearing = terrain.clearingDistance(x, z);
       const tall = plant.solid || plant.kind === 'bush';
       if (clearing < (tall ? 27 + radius : 7)) continue;
-      const height = terrain.heightAt(x, z);
+      let height = terrain.heightAt(x, z);
+      if (plant.kind === 'mesa') {
+        // Wide enough to overhang a slope, so stand it on the lowest ground it covers.
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) height = Math.min(height, terrain.heightAt(x + dx * radius, z + dz * radius));
+      }
       if (terrain.iceDepth(x, z) > -0.35) continue;
       const offshore = terrain.coastDistance(x, z);
       if (plant.where === 'sea' ? offshore < 22 || offshore > 190 : offshore > -4.5) continue;
