@@ -6,10 +6,31 @@ import { DriveInput } from '../src/vehicle/DriveInput';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
 import { Terrain } from '../src/world/Terrain';
 
-const SEEDS = [1, 12, 99, 4242, 777777];
+const RANDOM_SEEDS = [1, 12, 99, 4242, 777777];
 const DT = 1 / 120;
 
+/** Which way the trail points at evenly spaced spots, ignoring how long or wide it is. */
+function headings(t: Terrain): number[] {
+  const step = t.env.trail.length / 60;
+  const turns = Array.from({ length: 60 }, (_, i) => t.route.xAt((i + 1) * step) - t.route.xAt(i * step));
+  const size = Math.hypot(...turns);
+  return turns.map((v) => v / size);
+}
+
+it('gives every place a trail of its own', () => {
+  const trails = environments.map((env) => headings(new Terrain(env, env.trail.seed)));
+  for (let a = 0; a < trails.length; a++) {
+    for (let b = 0; b < a; b++) {
+      // 1 = the same bends in the same order, 0 = nothing in common.
+      const likeness = trails[a].reduce((sum, v, i) => sum + v * trails[b][i], 0);
+      expect(likeness, `${environments[a].id} and ${environments[b].id}`).toBeLessThan(0.3);
+    }
+  }
+});
+
 describe.each(environments)('$id', (env) => {
+  const SEEDS = [env.trail.seed, ...RANDOM_SEEDS];
+
   it('is the same land for the same seed', () => {
     const a = new Terrain(env, 5);
     const b = new Terrain(env, 5);

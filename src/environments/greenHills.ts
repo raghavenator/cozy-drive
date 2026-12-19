@@ -22,8 +22,12 @@ export const greenHills: EnvironmentConfig = {
     colorSteep: '#a8987c',
   },
   trail: {
+    seed: 422,
     length: 1500,
+    offset: -60,
     wander: 130,
+    bend: 520,
+    twist: 0.18,
     halfWidth: 3.1,
     surface: 'gravel',
     color: '#d3b48a',

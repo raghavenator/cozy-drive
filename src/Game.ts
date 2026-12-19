@@ -30,7 +30,6 @@ import type { Solid } from './world/Foliage';
 import type { Ground } from './world/Ground';
 import { World } from './world/World';
 
-const FIRST_SEED = 12;
 /** Metres from B that count as arriving. */
 const ARRIVE_RADIUS = 16;
 /** After choosing to keep exploring, drive this far away to arrive again. */
@@ -84,7 +83,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
 
-    this.world = new World(this.env, FIRST_SEED, this.quality.density);
+    this.world = new World(this.env, this.env.trail.seed, this.quality.density);
     this.sky = new Sky(this.scene, this.env, this.quality);
     this.atmosphere = new Atmosphere(this.env, this.world.terrain, this.quality.density);
     this.scene.add(this.atmosphere.group, this.world.group, this.spray.points, this.tracks.mesh);
@@ -405,7 +404,7 @@ export class Game {
     this.hourNow = env.hour;
     this.rebuildSky();
     this.refreshDebug();
-    this.loadWorld(FIRST_SEED);
+    this.loadWorld(this.env.trail.seed);
   }
 
   private rebuildSky(): void {

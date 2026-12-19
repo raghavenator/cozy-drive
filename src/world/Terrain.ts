@@ -41,10 +41,10 @@ export class Terrain {
     readonly seed: number,
   ) {
     this.noise = createNoise2D(seededRandom(seed));
-    const { length, wander, surface: trailSurface, halfWidth } = env.trail;
+    const { length, offset, surface: trailSurface, halfWidth } = env.trail;
     // Wander is zero at both ends, so the goal position is known before the route exists.
-    this.goal = { x: 0, z: length };
-    this.route = new Route(length, wander, this.noise);
+    this.goal = { x: offset, z: length };
+    this.route = new Route(env.trail, this.noise);
     this.route.grade((x, z) => this.hills(x, z, 1));
     for (const { along, side, radius } of env.terrain.lakes) {
       const z = along * length;

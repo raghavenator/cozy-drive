@@ -177,10 +177,18 @@ export interface EnvironmentConfig {
     colorSteep: string;
   };
   trail: {
-    /** Straight-line metres from A to B. */
+    /** Picks the land and trail you get first. "New route" picks others. */
+    seed: number;
+    /** Metres from A to B, not counting the bends. */
     length: number;
+    /** How far B lies to the left (positive) or right of straight ahead. */
+    offset: number;
     /** How far the trail wanders to each side. */
     wander: number;
+    /** Metres over which the big bends play out. Larger = longer, lazier curves. */
+    bend: number;
+    /** 0..1, how much the trail wriggles between the big bends. */
+    twist: number;
     halfWidth: number;
     surface: SurfaceId;
     color: string;

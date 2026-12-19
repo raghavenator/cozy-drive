@@ -1,4 +1,5 @@
 import { clamp, smoothstep } from '../core/math';
+import type { EnvironmentConfig } from '../environments/types';
 
 const STEP = 2;
 /** Level metres at each end. */
@@ -18,13 +19,13 @@ export interface RouteSample {
 export class Route {
   private readonly xs: Float32Array;
   private readonly heights: Float32Array;
-  readonly endX: number;
+  readonly length: number;
 
   constructor(
-    readonly length: number,
-    wander: number,
+    { length, offset, wander, bend, twist }: EnvironmentConfig['trail'],
     noise: (x: number, y: number) => number,
   ) {
+    this.length = length;
     const count = Math.ceil(length / STEP) + 1;
     this.xs = new Float32Array(count);
     this.heights = new Float32Array(count);
@@ -32,9 +33,8 @@ export class Route {
       const z = i * STEP;
       // Straighten out near both ends for a clean start and finish.
       const ease = smoothstep(0, 260, z) * smoothstep(0, 220, length - z);
-      this.xs[i] = ease * wander * (noise(z / 520, 71.3) + 0.22 * noise(z / 190, 12.9));
+      this.xs[i] = ease * wander * (noise(z / bend, 71.3) + twist * noise(z / 190, 12.9)) + offset * smoothstep(60, length - 60, z);
     }
-    this.endX = this.xs[count - 1];
   }
 
   /**
