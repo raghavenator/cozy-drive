@@ -55,8 +55,8 @@ export class TalkBox {
     const text = this.input.value.trim();
     if (!text) return;
     this.input.value = '';
-    // Hands the arrow keys back to the car, and closes a phone's keyboard.
-    this.input.blur();
+    // Ready for the next message. A tap on the button takes the focus away.
+    this.focus();
     this.onSend(text);
   }
 }
