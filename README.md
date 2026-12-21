@@ -31,7 +31,7 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | Left / Right | Steer |
 | Space | Handbrake |
 | R | Gently put the car back on its wheels |
-| C | Chase or hood camera |
+| C | Chase or hood camera. In AI race mode: follow both cars, the first or the second |
 | H | Headlights |
 | M | Mute |
 | P | Photo mode: freezes the car, drag to orbit, scroll to zoom |

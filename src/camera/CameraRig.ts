@@ -18,8 +18,8 @@ export class CameraRig {
   private arrival: { center: Vector3; angle: number; ease: number; scale: number } | null = null;
   /** Slow beauty shot of the parked car behind the title screen. */
   title = false;
-  /** Both cars of a race, the leader first, and which way the trail runs. */
-  race: { cars: [Object3D, Object3D]; yaw: number } | null = null;
+  /** Both cars of a race, the one to follow first, and which way the trail runs. `solo` ignores the second car. */
+  race: { cars: [Object3D, Object3D]; yaw: number; solo: boolean } | null = null;
   /** Share of the screen's height, from the top, that message boxes cover. The view moves down to clear them. */
   covered = 0;
   private lowered = 0;
@@ -161,12 +161,12 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  private placeRace({ cars: [first, second], yaw }: NonNullable<CameraRig['race']>, dt: number): void {
+  private placeRace({ cars: [first, second], yaw, solo }: NonNullable<CameraRig['race']>, dt: number): void {
     const c = cameraConfig.race;
     const v = this.raceView;
     const apart = first.position.distanceTo(second.position);
     // 1 = frame both cars, 0 = the other one is out of reach, so stay with the leader.
-    const both = 1 - smoothstep(c.gapFrom, c.gapTo, apart);
+    const both = solo ? 0 : 1 - smoothstep(c.gapFrom, c.gapTo, apart);
     const share = both / 2;
     const follow = v.fresh ? 1e6 : c.follow;
     v.gap = damp(v.gap, Math.min(apart, c.gapTo) * both, follow, dt);

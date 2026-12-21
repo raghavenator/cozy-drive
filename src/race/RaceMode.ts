@@ -37,6 +37,8 @@ export class RaceMode {
   private readonly boxes: TalkBox[];
   private readonly heads: HTMLElement[] = [];
   private readonly row = document.createElement('div');
+  /** The car the camera stays with, or null to frame both. */
+  private watching: number | null = null;
   /** Races started so far, so an answer that arrives late is dropped. */
   private round = 0;
 
@@ -45,7 +47,7 @@ export class RaceMode {
     this.rivalCar = new VehiclePhysics(this.rival, hooks.ground);
     this.rivalModel = new Model(this.rival);
     this.race = new Race([hooks.car, this.rivalCar]);
-    this.strip = new RaceStrip(parent);
+    this.strip = new RaceStrip(parent, () => this.nextView());
     this.row.className = 'race-boxes';
     parent.append(this.row);
     this.boxes = ['the first car', 'the second car'].map((label, i) => {
@@ -83,6 +85,7 @@ export class RaceMode {
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
     this.strip.start(this.race);
+    this.showWatching();
     // Each car's box and dot wear its paint.
     this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. Ready when you are.`);
@@ -122,14 +125,25 @@ export class RaceMode {
     });
   }
 
-  /** Both cars with the leader first, and the direction of the trail there. */
-  get view(): { cars: [Object3D, Object3D]; yaw: number } {
+  /** Both cars, then each car on its own. */
+  nextView(): void {
+    this.watching = this.watching === null ? 0 : this.watching === 0 ? 1 : null;
+    this.showWatching();
+  }
+
+  private showWatching(): void {
+    this.strip.setWatching(this.watching === null ? null : this.race.racers[this.watching].car.config.name);
+  }
+
+  /** The car to follow first, and the direction of the trail there. `solo` keeps the camera on that car alone. */
+  get view(): { cars: [Object3D, Object3D]; yaw: number; solo: boolean } {
     const own = this.hooks.model().root;
     const other = this.rivalModel.root;
-    const [first, second] = this.race.leader.car === this.rivalCar ? [other, own] : [own, other];
+    const rivalFirst = this.watching === null ? this.race.leader.car === this.rivalCar : this.watching === 1;
+    const [first, second] = rivalFirst ? [other, own] : [own, other];
     const { route } = this.hooks.world().terrain;
     const { z } = first.position;
-    return { cars: [first, second], yaw: Math.atan2(route.xAt(z + 18) - route.xAt(z - 14), 32) };
+    return { cars: [first, second], solo: this.watching !== null, yaw: Math.atan2(route.xAt(z + 18) - route.xAt(z - 14), 32) };
   }
 
   /** Winner's name, and both times. */
@@ -182,7 +196,10 @@ export class RaceMode {
     }
     const model = i ? this.rivalModel : this.hooks.model();
     const reply = obey(command, racer.pilot, {
-      ...this.hooks, car: racer.car, setHeadlights: (on) => model.setHeadlights(on), nextCamera: () => false,
+      ...this.hooks, car: racer.car, setHeadlights: (on) => model.setHeadlights(on), nextCamera: () => {
+        this.nextView();
+        return true;
+      },
       tactic: (tactic) => this.race.use(tactic, racer, this.hooks.world().terrain),
     });
     this.say(racer, reply, text, summarise(command));

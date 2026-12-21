@@ -1,4 +1,6 @@
+import { Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
+import { CameraRig } from '../src/camera/CameraRig';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
@@ -105,4 +107,29 @@ it('keeps two cars from driving through each other', () => {
   // It shoves the parked car along instead of passing through or stopping dead.
   expect(closest).toBeGreaterThan(2.5);
   expect(b.position.z).toBeGreaterThan(42);
+});
+
+it('lets the camera stay with either car, or frame both while they are close', () => {
+  const terrain = new Terrain(environments[0], environments[0].trail.seed);
+  const rig = new CameraRig({} as HTMLElement, terrain.ground);
+  const car = new VehiclePhysics(vehicles[0], terrain.ground);
+  const at = (z: number) => {
+    const o = new Object3D();
+    o.position.set(terrain.route.xAt(z), terrain.heightAt(terrain.route.xAt(z), z), z);
+    return o;
+  };
+  const watch = (cars: [Object3D, Object3D], solo: boolean) => {
+    rig.race = { cars, yaw: 0, solo };
+    rig.snap(cars[0]);
+    for (let t = 0; t < 4; t += DT) rig.update(cars[0], car, DT);
+    return cars.map((c) => rig.camera.position.distanceTo(c.position));
+  };
+  const [front, back] = [at(160), at(150)];
+  const [toFront, toBack] = watch([front, back], false);
+  // Together, the camera sits behind both, so the car behind is the nearer one.
+  expect(toBack).toBeLessThan(toFront);
+  const [alone] = watch([front, back], true);
+  expect(alone).toBeLessThan(toFront);
+  const [far] = watch([back, at(400)], true);
+  expect(far).toBeLessThan(30);
 });

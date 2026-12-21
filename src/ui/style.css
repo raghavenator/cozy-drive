@@ -1152,10 +1152,12 @@ body:not(.touch) .touch-only {
   left: 50%;
   width: min(520px, calc(100% - 180px));
   box-sizing: border-box;
-  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 24px;
   border-radius: 20px;
   background: var(--ink);
-  text-align: center;
   opacity: 0;
   transform: translateX(-50%);
   transition: opacity 0.4s ease;
@@ -1166,8 +1168,38 @@ body:not(.touch) .touch-only {
   opacity: 1;
 }
 
+.race-strip.shown {
+  pointer-events: auto;
+}
+
+.race-strip button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px 7px 10px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 246, 230, 0.16);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.race-strip button:hover {
+  background: rgba(255, 246, 230, 0.28);
+}
+
+.race-strip button .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .race-strip div {
   position: relative;
+  flex: 1;
   height: 6px;
   border-radius: 3px;
   background: rgba(255, 246, 230, 0.35);
@@ -1205,8 +1237,18 @@ body:not(.touch) .touch-only {
 
 /* Phones: a slim strip beside the menu button. */
 .touch .race-strip {
-  top: calc(22px + var(--safe-t));
-  padding: 12px 20px 11px;
+  top: calc(16px + var(--safe-t));
+  padding: 6px 6px 6px 18px;
+}
+
+/* Upright phones: from the left edge to the menu button, so the bar keeps some length. */
+@media (orientation: portrait) {
+  .touch .race-strip {
+    left: calc(16px + var(--safe-l));
+    width: auto;
+    right: calc(76px + var(--safe-r));
+    transform: none;
+  }
 }
 
 /* Clear of a phone's keyboard, and one above the other when it is held upright. */

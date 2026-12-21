@@ -164,7 +164,10 @@ export class Game {
     this.showTitle();
 
     this.input.onPress('KeyR', () => this.canDrive() && this.physics.resetUpright());
-    this.input.onPress('KeyC', () => this.canDrive() && this.rig.cycle());
+    this.input.onPress('KeyC', () => {
+      if (this.canDrive()) this.rig.cycle();
+      else if (this.racing && this.canAct()) this.race.nextView();
+    });
     this.input.onPress('KeyP', () => this.photoPressed());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
