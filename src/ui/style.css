@@ -954,6 +954,323 @@ body:not(.touch) .touch-only {
   display: none;
 }
 
+/* ---------- talk to the car ---------- */
+
+.talk {
+  position: absolute;
+  /* To the side, because the car is in the middle. */
+  left: 24px;
+  bottom: 24px;
+  width: min(460px, calc(100% - 200px));
+  box-sizing: border-box;
+  padding: 12px 14px 14px;
+  border-radius: 24px;
+  background: var(--ink);
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.talk.shown {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.talk p {
+  margin: 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.talk .note {
+  display: block;
+  margin: 2px 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.talk .message {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.talk input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 15px;
+  background: rgba(255, 246, 230, 0.92);
+  color: #4a3527;
+  font: inherit;
+  /* Below 16px, iPhones zoom the page in. */
+  font-size: 16px;
+  font-weight: 600;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.talk input::placeholder {
+  color: #7d6757;
+  opacity: 1;
+}
+
+.talk .message button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 15px;
+  background: #ffcf74;
+  color: #4a3527;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.talk .heard {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.talk .heard:empty {
+  display: none;
+}
+
+.talk .heard q {
+  min-width: 3.5em;
+  margin-right: 3px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.talk .heard b {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(255, 207, 116, 0.22);
+  color: #ffdf9f;
+  font-weight: 700;
+}
+
+/* A long row scrolls sideways instead of wrapping. */
+.talk .examples {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.talk .examples button {
+  flex: none;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 246, 230, 0.16);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.talk .examples button:hover {
+  background: rgba(255, 246, 230, 0.28);
+}
+
+.talk .examples button:focus-visible {
+  outline-offset: -3px;
+}
+
+.talk :focus-visible {
+  outline: 3px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+.talking #hud .hud-hints,
+.talking .hud-message {
+  display: none;
+}
+
+/* ---------- AI race mode ---------- */
+
+.race-boxes {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.race-boxes .talk,
+.touch .race-boxes .talk {
+  position: static;
+  flex: 1;
+  width: auto;
+  max-width: 440px;
+  min-width: 0;
+  margin: 0;
+}
+
+.race-boxes header {
+  margin: 0 6px 3px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-boxes header::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--car);
+}
+
+.race-strip {
+  position: absolute;
+  top: calc(20px + var(--safe-t, 0px));
+  left: 50%;
+  width: min(520px, calc(100% - 180px));
+  box-sizing: border-box;
+  padding: 14px 24px;
+  border-radius: 20px;
+  background: var(--ink);
+  text-align: center;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.4s ease;
+}
+
+.race-strip.shown,
+.race-count.shown {
+  opacity: 1;
+}
+
+.race-strip div {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 246, 230, 0.35);
+}
+
+.race-strip i {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid #3a2c26;
+  border-radius: 50%;
+  background: var(--car);
+}
+
+.race-count {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  right: 0;
+  font-size: 72px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 3px 18px rgba(40, 28, 24, 0.7);
+  opacity: 0;
+}
+
+.racing #hud .hud-hints,
+.racing #hud .hud-speed,
+.racing #hud .hud-compass,
+.racing .hud-message {
+  display: none;
+}
+
+/* Phones: a slim strip beside the menu button. */
+.touch .race-strip {
+  top: calc(22px + var(--safe-t));
+  padding: 12px 20px 11px;
+}
+
+/* Clear of a phone's keyboard, and one above the other when it is held upright. */
+.touch .race-boxes {
+  top: calc(66px + var(--safe-t));
+  bottom: auto;
+  left: calc(16px + var(--safe-l));
+  right: calc(16px + var(--safe-r));
+  align-items: flex-start;
+}
+
+@media (max-width: 640px) {
+  /* Room for every tag. The player has only just typed the message anyway. */
+  .talk .heard {
+    flex-wrap: wrap;
+  }
+
+  .talk .heard q {
+    display: none;
+  }
+
+  .talk p {
+    font-size: 15px;
+  }
+
+  .race-boxes,
+  .touch .race-boxes {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .race-boxes .talk,
+  .touch .race-boxes .talk {
+    flex: none;
+    max-width: none;
+    padding: 9px 11px 11px;
+  }
+}
+
+/* At the top on touch screens, clear of the stick and the pop-up keyboard. */
+.touch .talk {
+  top: calc(76px + var(--safe-t));
+  left: 0;
+  right: 0;
+  bottom: auto;
+  margin-inline: auto;
+  width: min(440px, calc(100% - 32px));
+}
+
+@media (orientation: portrait) {
+  .touch .talk {
+    left: calc(16px + var(--safe-l));
+    right: calc(72px + var(--safe-r));
+    width: auto;
+    max-width: 440px;
+  }
+
+  .touch.stick-right .talk {
+    left: calc(72px + var(--safe-l));
+    right: calc(16px + var(--safe-r));
+  }
+}
+
 /* Phones held upright. */
 @media (max-width: 560px) {
   .title-panel {
@@ -1123,5 +1440,12 @@ body:not(.touch) .touch-only {
   .arrival p {
     margin-bottom: 8px;
     font-size: 15px;
+  }
+}
+
+/* Phones on their side have no height to spare. */
+@media (max-height: 480px) {
+  .race-boxes .heard {
+    display: none;
   }
 }

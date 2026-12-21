@@ -1,0 +1,76 @@
+# Talk to the car: a small language model inside a browser game
+
+You type "slow down and turn the lights on", and the car does both. The model that reads the sentence was trained for
+this game and runs in the player's own browser. There is no server, no API key and no cost per message.
+
+![Typing to the car](images/talk.jpg)
+
+Try it by ticking **Talk to the car** or **AI race mode** on the title screen. The first time, the browser downloads
+about 23 MB for the model and 15 MB for the engine that runs it (about 4 MB compressed). Players who leave both modes off
+download neither.
+
+## How it works
+
+1. **MiniLM** turns the sentence into numbers that capture its meaning. It is a free, open model with 22.7 million
+   parameters: [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2), Apache 2.0 licence.
+2. **An answer layer** trained for this game turns those numbers into choices from fixed lists: ten slots such as speed,
+   destination and lights. The tags under each reply show what it chose.
+3. **Ordinary game code** does the driving. The model never touches the steering wheel, so a wrong answer can only be a
+   wrong choice from the list, never something the game cannot handle.
+
+The model does not chat. It sorts sentences into commands, which is why it can be this small.
+
+## How it was trained
+
+| Step | What happened |
+|---|---|
+| 1. Baseline | Plain word matching, so there was something to beat |
+| 2. Examples | 1,452 hand-written sentences with their commands. A script mixes them into 4,640 for training and 954 for checking |
+| 3. Answer layer only | Trained on top of MiniLM without changing MiniLM |
+| 4. Fine-tuning | Trained MiniLM and the answer layer together, on an ordinary PC without a graphics card |
+| 5. Into the browser | Stored the numbers in 8 bits, which took it from 90 MB to 23 MB, and ran it with ONNX Runtime Web |
+
+## Results
+
+Share of sentences where **every** slot is right. These sentences were kept out of training.
+
+| | Word matching | Model used in the game |
+|---|---|---|
+| Check sentences | 40% (384 of 954) | **79.9%** |
+| Sentences from a real person | 19 of 30 | **28 of 30** |
+
+One sentence takes 10 to 21 ms on a desktop PC. [training/README.md](../training/README.md) has every version and run.
+
+What these numbers do not show:
+
+- The target was 90%, and this misses it.
+- The game uses the best of three training runs. On average they got 80.3% of the check sentences before shrinking, and
+  26 of the 30 real ones.
+- The 30 real sentences shaped the command list, and some examples were added because of mistakes on them. So 28 of 30
+  is flattering. A fair final test needs sentences from people who have never seen the game.
+- The check sentences come from the same author as the training ones, so real players will be harder to understand.
+- Speed on phones has not been measured.
+
+## AI race mode
+
+![Two cars racing](images/race.jpg)
+
+Two cars with the same engine and one model reading for both. Each has its own message box and can boost, overtake or
+block.
+
+## Decisions worth explaining
+
+- **A small model that picks from a list, not a chatbot.** The game needs a command, not a conversation.
+- **A baseline first.** Without word matching, 80% would mean nothing.
+- **Real sentences changed the plan.** The first tester asked to reverse, turn and drift, which the car could not do. Those
+  were added and the model was retrained.
+- **The simpler of two designs.** Letting each slot focus on its own words scored no better over three runs, so it was
+  dropped.
+- **A way out when it fails.** If the model cannot download, the game uses word matching and says so.
+- **Cutting a feature.** Races first had slippery bends that made fast cars slide. It felt fake in play, so it was removed.
+
+## Built with Claude Code
+
+The code, the training scripts and the example sentences were written with [Claude Code](https://claude.com/claude-code).
+The project's author chose the idea and the direction, supplied the real test sentences, played each version and decided
+what to add and what to cut.

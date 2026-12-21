@@ -77,7 +77,9 @@ export class TouchControls {
     const use = (touch: boolean) => document.body.classList.toggle('touch', touch);
     use(window.matchMedia('(hover: none) and (pointer: coarse)').matches);
     window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && use(true), true);
-    window.addEventListener('keydown', () => {
+    window.addEventListener('keydown', (e) => {
+      // A phone's own keyboard sends these too.
+      if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
       this.release();
       use(false);
     });

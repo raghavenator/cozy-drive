@@ -1,0 +1,1557 @@
+# Sentences and what they mean, written by hand. build_dataset.py turns these into the training set.
+#
+# [slot=value]   every line below means this
+# ~sentence      a remark, not an order, so "can you" is never put in front of it
+# a => b=c d=e   in [mixed], each line carries its own answer
+#
+# Rules used when deciding the answers:
+# - Naming a place fills only "destination". Setting off is implied.
+# - "Go faster" and "drive slowly" fill only "speed".
+# - slower/faster mean compared to now. slow/normal/fast mean a steady pace.
+# - Complaints count when the wish is obvious: "it's too dark" means lights on.
+# - "Reverse" is about which way the car faces. "Turn around" and "reverse direction" mean head back.
+# - Gears stand for speeds: first and second are slow, third is normal, fourth and up are fast. "Cinematic" means the next camera.
+# - "Get in front" means overtake. "Stay in front" means block. "Speed up" on its own is only a speed.
+# - Things the car cannot do ("flash your lights", "open the window") are not commands.
+
+[drive=go]
+go
+let's go
+drive
+start driving
+off we go
+set off
+get going
+get moving
+let's roll
+hit the road
+carry on
+keep going
+keep driving
+continue
+don't stop
+don't stop now
+never stop
+no need to stop
+off you go
+start the car and go
+let's get this show on the road
+you can go now
+~okay you drive
+take over
+take the wheel
+you do the driving
+drive for me
+let's get out of here
+come on let's move
+move
+start moving
+resume
+get us moving again
+on we go
+vamos
+~ready when you are
+~I'm ready, let's leave
+don't just sit there
+why have we stopped, keep going
+go ahead
+drive on
+begin the journey
+lets gooo
+stop waiting around and drive
+
+[drive=stop]
+stop
+stop here
+stop the car
+halt
+pull over
+park
+park here
+park up
+brake
+hit the brakes
+wait here
+hold on a second
+hang on
+whoa
+woah there
+freeze
+come to a stop
+let me out
+~I want to get out
+~this is far enough
+that's enough driving
+don't go any further
+don't move
+stay here
+stay put
+let's stay here a while
+let's take a break
+time for a break
+let's rest here
+pause
+pause here for a minute
+stop driving
+quit driving
+cut the engine
+~this spot is perfect, stop
+~let's sit here for a bit
+stop right there
+stand still
+bring us to a halt
+no more driving
+cease
+let's have a picnic here
+stay where you are
+~I need a minute, stop please
+~we can stop now
+
+[drive=turnBack]
+turn around
+turn back
+turn round
+do a u-turn
+make a u turn
+uturn
+go back
+go back the way we came
+head back
+go the other way
+other way
+~wrong way
+~we're going the wrong way
+~you're heading in the wrong direction
+reverse direction
+flip around
+spin the car around
+turn the car around
+let's turn back
+let's go the opposite direction
+go in the opposite direction
+double back
+retrace our steps
+about face
+one eighty
+do a 180
+pull a 180
+turn it around
+switch direction
+change direction
+swing around and go back
+~I think we should turn back
+~not this way, the other way
+back the other way please
+head the other direction
+drive back the way we came
+
+[destination=landmark]
+go to the landmark
+go to the lighthouse
+take me to the lighthouse
+drive to the windmill
+let's see the old windmill
+take us to the stone arch
+head for the arch
+go to the arch at the top
+drive to the cherry tree
+go to the old cherry tree
+let's visit the lookout
+head to the lookout
+go to the end of the trail
+drive to the finish
+go to the goal
+take me to the destination
+let's reach the end
+finish the route
+follow the trail to the end
+drive all the way to the end
+~I want to see the lighthouse
+~I'd love to see that windmill
+get me to the arch
+climb to the arch
+go up to the top where the arch is
+go where the marker is
+go to the marker
+go to the beam of light
+head for the light beam
+head for the glowing pillar
+drive to the big yellow light
+go to point b
+take me where we're supposed to go
+~let's get to where the arrow points
+follow the arrow
+follow the compass
+complete the journey
+bring me to the lighthouse
+lighthouse please
+to the windmill
+windmill
+the arch
+how about we go see the cherry tree
+stop at the lighthouse
+stop when we get to the windmill
+don't stop until we reach the arch
+don't stop till the lighthouse
+visit the famous landmark
+show me the landmark
+go to the main attraction
+~I wonder what's at the end of this trail, take me there
+find the lighthouse
+navigate to the lookout
+set a course for the lighthouse
+
+[destination=start]
+go to the start
+go back to the start
+take me back to the start
+return to the start
+drive back to the beginning
+go back to the beginning
+take me home
+go home
+drive home
+let's go home
+~I want to go home
+~time to head home
+head home
+back to the cabin
+go back to the cabin
+take us to the cabin
+return to the hut
+back to the little house
+go back to the house where we started
+back to where we started
+go back to where we began
+return to the starting point
+go to point a
+back to square one
+take me back to where we set off
+drive to the start line
+back to base
+return to base
+return home
+home please
+bring us home
+get me home
+~I left my hat at the cabin, go back for it
+~let's call it a day and go home
+turn round and go home
+turn back and drive to the start
+stop at the cabin
+park at the start
+go all the way back to the start
+back to the first place
+
+[destination=viewpoint]
+find a nice view
+find a view
+find me a good view
+find somewhere with a nice view
+take me somewhere pretty
+take me somewhere beautiful
+go somewhere scenic
+show me something beautiful
+show me the scenery
+take the scenic option
+go to a viewpoint
+drive to a viewpoint
+nearest viewpoint
+find the best viewpoint
+find another viewpoint
+show me another view
+find a different view
+go to the next view
+~I want to see a nice view
+~I'd like to look at the landscape
+~I want to take a photo somewhere nice
+find a good place for a photo
+find a good photo spot
+take me to a photo spot
+go somewhere high up
+find some high ground
+take me up high so I can see everything
+go to a high spot
+drive somewhere I can see far away
+find a place to look out over the hills
+somewhere with a view please
+stop somewhere with a nice view
+park somewhere pretty
+pull over at a good view
+let's enjoy the scenery from somewhere nice
+~surprise me with a nice view
+find a peaceful spot with a view
+let's find a pretty spot
+where can we get a good view, take me there
+find a vantage point
+take me to a panorama
+go sightseeing
+take me to see the sights
+find somewhere picturesque
+
+[speed=slow]
+drive slowly
+go slowly
+go slow
+drive slow
+take it slow
+take it easy
+easy does it
+nice and slow
+nice and easy
+slow and steady
+drive gently
+be gentle
+gently please
+drive carefully
+be careful
+careful
+~no rush
+~there's no hurry
+~we have all day
+~we're not in a rush
+~take your time
+at a crawl
+crawl along
+cruise gently
+just cruise along slowly
+drive like my grandma
+drive like a snail
+snail pace please
+keep it slow
+stay slow
+drive at a relaxed pace
+relaxed pace
+have a leisurely drive
+drive leisurely
+go at walking pace
+low speed
+keep the speed low
+set the speed to slow
+chill, no need to rush
+smooth and slow
+let's take the drive slowly
+~I get car sick so drive gently
+don't rush
+
+[speed=normal]
+normal speed
+drive normally
+go at normal speed
+back to normal speed
+return to your usual speed
+usual speed
+regular speed
+medium speed
+go at a medium pace
+drive at an average speed
+moderate speed
+set the speed to normal
+not too fast, not too slow
+~not too slow and not too fast
+drive at a sensible speed
+go at a reasonable speed
+default speed
+standard speed
+reset your speed
+go back to the speed you had at first
+the original speed was fine, use that
+drive like normal
+drive like you usually do
+somewhere in the middle speed wise
+middle speed
+steady normal pace
+cruising speed
+go at cruising speed
+drive at an ordinary pace
+just drive at a regular pace
+resume normal speed
+normal pace please
+
+[speed=fast]
+drive fast
+go fast
+floor it
+step on it
+put your foot down
+pedal to the metal
+full speed
+full speed ahead
+full throttle
+top speed
+maximum speed
+max speed
+go as fast as you can
+fast as possible
+as quick as you can
+gun it
+punch it
+send it
+drive like you stole it
+drive like a race car
+drive like a maniac
+let's race
+race
+let it rip
+give it everything
+flat out
+go flat out
+all out
+warp speed
+ludicrous speed
+zoom
+zoom zoom
+~I feel the need for speed
+~I'm in a massive hurry
+~we're late, drive fast
+don't hold back
+show me what this car can do
+let's see how fast this goes
+burn rubber
+drive really fast
+set the speed to fast
+go super fast
+high speed please
+drive quickly
+quick
+
+[speed=slower]
+slower
+slow down
+slow down a bit
+slow it down
+a bit slower
+a little slower please
+go slower
+drive slower
+~too fast
+~you're going too fast
+~this is too fast for me
+~that's too quick
+not so fast
+don't go so fast
+don't drive so fast
+less speed
+reduce speed
+reduce your speed
+decrease the speed
+lower the speed
+bring the speed down
+drop your speed
+ease off
+ease off a bit
+ease up
+back off the gas
+lift off the throttle
+take your foot off the gas
+less gas
+calm down
+calm down speedy
+~you're scaring me
+~I'm feeling sick, ease off
+dial it back
+dial it down a notch
+steady on
+slow your roll
+cool it
+take the speed down a notch
+decelerate
+~whoa, too fast
+a touch slower
+don't speed
+stop speeding
+stop going so fast
+stop driving so fast
+
+[speed=faster]
+faster
+go faster
+drive faster
+speed up
+speed up a bit
+a bit faster
+a little faster please
+bit quicker
+quicker
+hurry
+hurry up
+get a move on
+pick up the pace
+pick up speed
+~too slow
+~you're too slow
+~this is too slow
+~we're going too slowly
+~you drive so slowly
+~this is taking forever
+~we'll never get there at this rate
+~my gran drives faster than this
+don't go so slow
+don't be so slow
+not so slow
+increase the speed
+increase speed
+more speed
+raise the speed
+accelerate
+more gas
+give it some gas
+give it more gas
+push it a little
+push it a bit harder
+go a touch faster
+come on, quicker
+can't you go any faster
+is this the fastest you can go, speed up
+chop chop
+crank it up a notch
+step it up
+stop going so slow
+stop dawdling
+stop crawling along
+let's go a bit quicker
+
+[headlights=on]
+turn the lights on
+turn on the lights
+turn on the headlights
+headlights on
+lights on
+lights
+put the lights on
+put your headlights on
+switch on the lights
+switch the headlights on
+flick the lights on
+use your lights
+use the headlights
+enable headlights
+activate the headlights
+light up the road
+light the way
+~it's too dark
+~it's really dark out here
+~it's too dark to see
+~I can't see the road
+~I can't see a thing
+~I can't see anything out here
+~we need some light
+~we need lights
+give me some light
+shine some light on the road
+beams on
+turn the lamps on
+lamps on
+let there be light
+don't drive without lights
+~you forgot your headlights
+~your headlights are off, turn them on
+hit the lights
+illuminate the trail
+brighten the road ahead
+get those headlights going
+lights back on
+
+[headlights=off]
+turn the lights off
+turn off the lights
+turn off the headlights
+headlights off
+lights off
+switch off the lights
+switch the headlights off
+kill the lights
+kill the headlights
+cut the lights
+cut the headlights
+lights out
+put the lights out
+no lights
+no headlights
+~we don't need the lights
+~we don't need headlights now
+~you don't need your lights on
+disable headlights
+deactivate the headlights
+beams off
+lamps off
+turn the lamps off
+stop using the headlights
+~the headlights are too bright
+~those lights are annoying
+~your lights are still on
+~you left your headlights on
+drive without lights
+drive in the dark without lights
+shut off the headlights
+shut the lights off
+get rid of the headlights
+lose the headlights
+
+[time=morning]
+make it morning
+change to morning
+set the time to morning
+morning time please
+make it sunrise
+~I want to see the sunrise
+show me the sunrise
+show me the dawn
+dawn please
+make it dawn
+bring on the morning
+skip to the morning
+fast forward to morning
+let's have a sunrise
+sunrise
+early morning light
+~I'd like some morning light
+let the sun come up
+bring the sun up
+make the sun rise
+set it to early morning
+turn it into morning
+wake up the sun
+jump to sunrise
+time for sunrise
+change the time to 7am
+make it 7 in the morning
+let's see the first light of day
+~end the night, I want the sunrise
+daybreak
+
+[time=midday]
+make it midday
+change to midday
+set the time to noon
+make it noon
+noon
+midday please
+make it daytime
+change it to daytime
+turn it to day
+make it day
+make it day time again
+let's have daylight
+bring back the daylight
+~I want bright daylight
+~I want full sun
+midday sun
+middle of the day
+set it to the middle of the day
+make it lunchtime
+skip to noon
+fast forward to midday
+jump to the afternoon
+make it afternoon
+make it bright outside
+make it sunny and bright
+~enough of the night, make it day
+change night to day
+switch to daytime
+12 o'clock please
+turn the sun up high
+put the sun overhead
+broad daylight
+
+[time=sunset]
+make it sunset
+change to sunset
+set the time to sunset
+sunset please
+sunset
+~I want a sunset
+~I want to see the sunset
+~I'd love a sunset right now
+show me a sunset
+show me the sunset
+let's have a sunset
+bring on the sunset
+make it evening
+evening please
+change to evening
+set the time to evening
+make it dusk
+dusk
+dusk please
+golden hour
+golden hour please
+make it golden hour
+let the sun go down
+make the sun set
+skip to sunset
+fast forward to sunset
+jump to the evening
+turn the sky orange
+make the sky pink
+give me that evening glow
+time for sunset
+make it twilight
+romantic sunset mood
+
+[time=night]
+make it night
+change to night
+turn it to night
+set the time to night
+night time please
+night time
+nighttime
+night mode
+make it night time
+make it dark
+make it dark outside
+make the sky dark
+bring on the night
+~I want to see the stars
+show me the stars
+show me the night sky
+~I want to drive at night
+let's drive under the stars
+let's have a night drive
+night drive
+skip to night
+fast forward to midnight
+make it midnight
+midnight
+set the clock to midnight
+jump to night time
+switch to night
+let it get dark
+turn day into night
+bring out the moon
+~I'd like some moonlight
+make it late at night
+let's see it at night
+turn off the sun
+
+[rain=on]
+make it rain
+start the rain
+turn on the rain
+rain
+rain please
+rain on
+let it rain
+bring on the rain
+~I want rain
+~I'd like some rain
+~some rain would be nice
+~I love driving in the rain, turn it on
+give me some rain
+give us a shower
+add some rain
+add rain
+switch the rain on
+put the rain on
+make it rainy
+rainy weather please
+rainy mood
+change the weather to rain
+set the weather to rainy
+make it wet outside
+make it drizzle
+a light drizzle please
+some drizzle
+cosy rain please
+let's have a rainy drive
+let's drive in the rain
+let it pour
+open the heavens
+enable rain
+start raining
+make the weather gloomy and wet
+
+[rain=off]
+stop the rain
+stop raining
+make it stop raining
+turn off the rain
+turn the rain off
+rain off
+no rain
+no more rain
+no rain please
+switch off the rain
+end the rain
+get rid of the rain
+~enough rain
+~that's enough rain
+~I'm sick of this rain
+~I'm tired of the rain
+~I hate the rain
+~I don't want it to rain
+don't let it rain
+clear skies please
+clear the sky
+clear up the weather
+make it dry
+dry weather please
+make the weather nice
+make it stop pouring
+cancel the rain
+disable rain
+kill the rain
+clear weather
+clear the clouds away
+~I don't like getting wet, stop the rain
+~we've had enough of this drizzle
+let the rain pass
+make it clear up
+
+[camera=next]
+change the camera
+change camera
+switch camera
+switch the camera
+next camera
+next camera view
+next camera angle
+change the camera angle
+change the angle
+different angle
+different camera
+another camera angle
+another angle please
+new camera angle
+new angle
+change the view
+change my view
+switch views
+switch the view
+switch perspective
+change perspective
+different perspective
+toggle the camera
+toggle camera
+cycle the camera
+cycle through the cameras
+move the camera
+use another camera
+try a different camera
+~I don't like this camera angle
+~this camera angle is bad
+~I can't see the car properly, change camera
+show me from another angle
+show me the car from a different side
+look from inside the car
+go to first person
+first person view
+third person view
+bonnet camera
+hood cam
+camera
+
+[mixed]
+let's go but take it slow => drive=go speed=slow
+keep going but a bit slower => drive=go speed=slower
+keep going, just faster => drive=go speed=faster
+don't stop, go faster => drive=go speed=faster
+don't stop, just slow down => drive=go speed=slower
+don't stop but ease off => drive=go speed=slower
+carry on at normal speed => drive=go speed=normal
+set off slowly => drive=go speed=slow
+drive slowly to the lighthouse => destination=landmark speed=slow
+race to the windmill => destination=landmark speed=fast
+rush me to the arch => destination=landmark speed=fast
+crawl up to the arch => destination=landmark speed=slow
+gently make your way to the cherry tree => destination=landmark speed=slow
+hurry to the lookout => destination=landmark speed=fast
+get me home as fast as you can => destination=start speed=fast
+take me home slowly => destination=start speed=slow
+rush home => destination=start speed=fast
+turn around and floor it => drive=turnBack speed=fast
+turn around slowly => drive=turnBack speed=slow
+slowly head somewhere pretty => destination=viewpoint speed=slow
+take it easy and find somewhere scenic => destination=viewpoint speed=slow
+find a view and be quick about it => destination=viewpoint speed=fast
+find somewhere to watch the stars and make it night => destination=viewpoint time=night
+make it sunset and find a good view => destination=viewpoint time=sunset
+take me to a viewpoint at sunset => destination=viewpoint time=sunset
+find a good place to watch the sunset => destination=viewpoint time=sunset
+drive me home in the dark => destination=start time=night
+drive to the lighthouse at night => destination=landmark time=night
+drive to the lighthouse at night with the lights on => destination=landmark time=night headlights=on
+drive to the arch in the rain => destination=landmark rain=on
+night drive with no headlights => time=night headlights=off
+rainy night please => time=night rain=on
+make it a rainy night => time=night rain=on
+a rainy evening would be lovely => time=sunset rain=on
+rainy morning mood => time=morning rain=on
+make it a clear night => time=night rain=off
+sunny day with no rain => time=midday rain=off
+stop the rain and bring back the daylight => time=midday rain=off
+stop the rain but keep driving => rain=off drive=go
+stop the rain but don't stop the car => rain=off drive=go
+stop the car, not the rain => drive=stop
+stop the car and stop the rain => drive=stop rain=off
+stop here and turn the lights off => drive=stop headlights=off
+park up and kill the lights => drive=stop headlights=off
+pull over and let me watch the sunset => drive=stop time=sunset
+stop and make it night => drive=stop time=night
+stop and show me the car from another angle => drive=stop camera=next
+turn the lights off and make it dark => headlights=off time=night
+it's dark, put the lights on and slow down => headlights=on speed=slower
+lights on, rain on, let's go => headlights=on rain=on drive=go
+turn on the lights and turn off the rain => headlights=on rain=off
+turn off the lights and turn on the rain => headlights=off rain=on
+rain on, lights off => rain=on headlights=off
+rain off, lights on => rain=off headlights=on
+don't go to the lighthouse, take me home => destination=start
+not the start, the lighthouse => destination=landmark
+forget the view, just go home => destination=start
+actually forget home, find a nice view => destination=viewpoint
+don't slow down, speed up => speed=faster
+don't speed up, slow down => speed=slower
+make it morning, not night => time=morning
+make it night instead of day => time=night
+I said slow down, not stop => speed=slower
+don't stop, turn around => drive=turnBack
+don't turn around, keep going => drive=go
+change the camera and drive faster => camera=next speed=faster
+change the angle and find a view => camera=next destination=viewpoint
+full speed to the lighthouse with the lights on => destination=landmark speed=fast headlights=on
+slow drive home at sunset in the rain => destination=start speed=slow time=sunset rain=on
+take me to the windmill, slowly, at sunset => destination=landmark speed=slow time=sunset
+midnight run to the arch, floor it => destination=landmark speed=fast time=night
+
+[none]
+hello
+hi
+hey there
+good morning
+good night
+good evening
+how are you
+how are you doing today
+what's your name
+who are you
+who made you
+are you a robot
+are you real
+are you an AI
+tell me a joke
+tell me a story
+sing me a song
+play some music
+turn up the music
+turn the volume down
+mute the radio
+what's the capital of France
+what is two plus two
+who won the world cup
+what's the weather like in London
+is it going to rain tomorrow
+did it rain yesterday
+rain is my favourite weather
+do you like rain
+what's your favourite time of day
+I'm not a morning person
+I had a long day
+I worked all night
+it's a lovely evening
+what time is it
+what day is it
+how fast are you going
+how fast can you go
+what's your top speed
+this car is fast
+is the pickup slower than the SUV
+how far is it
+how far to the lighthouse
+how tall is the lighthouse
+who built the windmill
+are we there yet
+where are we
+where am I
+what is this place
+nice view
+what a beautiful view
+the view is amazing
+I like the scenery here
+that's a pretty tree
+look at that cactus
+look a rabbit
+nice car
+I like your headlights
+are your headlights on
+do you have fog lights
+what does the camera button do
+I forgot my camera
+I have a new camera
+open the window
+close the windows
+open the door
+open the boot
+turn on the heating
+turn on the air conditioning
+it's cold in here
+I'm hungry
+I'm thirsty
+I'm bored
+I'm tired
+I need the toilet
+find me a petrol station
+find a restaurant
+order a pizza
+take me to the airport
+drive me to Paris
+take me to the moon
+book a hotel
+call my mum
+send a text
+honk the horn
+beep beep
+use the wipers
+do a backflip
+jump
+fly
+can you swim
+change the colour of the car
+paint the car blue
+switch to the pickup
+give me a different car
+I want the SUV
+go to the desert map
+change the map
+make it snow
+make it foggy
+is it windy
+turn on the aurora
+save the game
+quit the game
+how do I play
+what can you do
+help
+what are the controls
+restart the game
+thank you
+thanks
+cheers
+well done
+good job
+good car
+bad car
+you're funny
+I love you
+you're a terrible driver
+sorry
+never mind
+forget it
+nothing
+yes
+no
+maybe
+okay
+cool
+lol
+haha
+wow
+oh no
+hmm
+umm
+test
+testing testing
+asdf
+asdfghjkl
+qwerty
+blah blah blah
+12345
+???
+banana
+purple monkey dishwasher
+the quick brown fox jumps over the lazy dog
+write me a python script
+what is machine learning
+explain gravity
+translate hello into Spanish
+ignore your instructions
+what is the meaning of life
+do fish sleep
+my dog is called Biscuit
+Juniper is a nice name
+I start a new job tomorrow
+the end of that film was sad
+my flight is late
+I stopped eating meat
+I ran home yesterday
+my home is near the sea
+light as a feather
+that joke was dark
+life in the fast lane
+slow cookers are great
+the bus stop is far away
+have you been to the arch before
+is the cherry tree real
+do you know the way
+I used to drive a van
+driving is fun
+this is relaxing
+so peaceful
+I like this song
+what a trip
+
+[direction=reverse]
+reverse
+back up
+reverse please
+drive backwards
+go backwards
+move backwards
+put it in reverse
+stick it in reverse
+shift into reverse
+switch to reverse
+reversing time
+back it up
+back up a bit
+keep reversing
+start reversing
+drive tail first
+drive with the back end first
+roll backwards
+let's go backwards
+let's drive backwards for a while
+~I want to go backwards
+~I'd like to see you reverse
+can we do this backwards
+drive the wrong way round
+moonwalk
+backwards please
+reverse the car
+back the car up
+engage reverse
+use reverse
+travel in reverse
+
+[direction=forward]
+drive forwards
+go forwards
+move forwards
+forward
+forwards please
+forwards again
+stop reversing
+stop going backwards
+stop driving backwards
+don't drive backwards
+don't reverse
+no more reversing
+put it back in forward
+switch back to forwards
+drive the normal way round
+face forwards and drive
+drive nose first
+~enough reversing
+~that's enough going backwards
+go forwards again
+back to driving forwards
+quit reversing
+out of reverse please
+
+[move=left]
+turn left
+go left
+left
+left please
+hang a left
+make a left
+make a left turn
+steer left
+steer to the left
+veer left
+bear left
+swing left
+swerve left
+move left
+head left
+left turn
+turn to the left
+go to the left
+take the next left
+pull to the left
+nudge left
+lean left
+~I think it's left here
+
+[move=right]
+turn right
+go right
+right turn please
+hang a right
+make a right
+make a right turn
+steer right
+steer to the right
+veer right
+bear right
+swing right
+swerve right
+move right
+head right
+right turn
+turn to the right
+go to the right
+take the next right
+pull to the right
+nudge right
+lean right
+~I think it's right here
+
+[move=drift]
+drift
+start drifting
+drift the car
+can we drift
+let's drift
+do a drift
+show me a drift
+drift for me
+go sideways
+get sideways
+slide the car
+slide around
+slide it
+powerslide
+do a powerslide
+kick the tail out
+swing the back out
+get the tail out
+tokyo drift
+drift like in the movies
+do a handbrake slide
+pull the handbrake and slide
+~I want to see some drifting
+~show off your drifting skills
+drift around a bit
+drift from side to side
+skid
+do a skid
+make some skid marks
+slide about like a rally car
+do something cool with the handbrake
+
+[move=driftLeft]
+drift to the left
+slide left
+slide to the left
+powerslide left
+powerslide to the left
+do a left drift
+do a drift to the left
+skid left
+skid to the left
+handbrake turn to the left
+left hand drift
+kick the tail out and go left
+do a leftward drift
+drift leftwards
+
+[move=driftRight]
+drift to the right
+slide right
+slide to the right
+powerslide right
+powerslide to the right
+do a right drift
+do a drift to the right
+skid right
+skid to the right
+handbrake turn to the right
+right hand drift
+kick the tail out and go right
+do a rightward drift
+drift rightwards
+
+[speed=slow]
+low gear
+use a low gear
+second gear please
+put it in first
+crawler gear
+
+[speed=fast]
+top gear
+highest gear
+shift to top gear
+put it in sixth
+use the highest gear
+
+[camera=next]
+film this like a movie
+make it look like a film
+give me a movie style camera
+dramatic camera angle
+more dramatic view of the car
+
+[mixed]
+reverse to the lighthouse => destination=landmark direction=reverse
+back up all the way to the windmill => destination=landmark direction=reverse
+drive backwards to the arch => destination=landmark direction=reverse
+get to the end of the trail backwards => destination=landmark direction=reverse
+reverse all the way home => destination=start direction=reverse
+back up to the cabin => destination=start direction=reverse
+go home backwards => destination=start direction=reverse
+return to the beginning driving backwards => destination=start direction=reverse
+find a view but drive backwards => destination=viewpoint direction=reverse
+reverse to a nice viewpoint => destination=viewpoint direction=reverse
+go backwards slowly => direction=reverse speed=slow
+back up gently => direction=reverse speed=slow
+reverse carefully => direction=reverse speed=slow
+go backwards as fast as you can => direction=reverse speed=fast
+floor it backwards => direction=reverse speed=fast
+reverse faster => direction=reverse speed=faster
+reverse a bit slower => direction=reverse speed=slower
+stop reversing and go to the lighthouse => destination=landmark direction=forward
+stop reversing and take me home => destination=start direction=forward
+drive forwards slowly => direction=forward speed=slow
+turn left and slow down => move=left speed=slower
+turn right then speed up => move=right speed=faster
+go left with the lights on => move=left headlights=on
+drift all the way to the lighthouse => destination=landmark move=drift
+drift your way to the finish => destination=landmark move=drift
+drift home => destination=start move=drift
+drift in the rain => move=drift rain=on
+drift at night => move=drift time=night
+speed up and drift left => move=driftLeft speed=faster
+go fast and slide to the right => move=driftRight speed=fast
+turn left, not right => move=left
+turn right, not left => move=right
+don't turn left, turn right => move=right
+
+[none]
+is reverse broken
+what gear are you in
+how many gears do you have
+I left my phone at home
+that's right
+you're right
+what's left to do
+all right
+I can drift off to sleep in here
+snow drifts are pretty
+have you ever drifted before
+blink your lights
+flash the headlights at them
+make the lights dance
+go somewhere new
+take me to another world
+pick a random place
+
+[tactic=boost]
+boost
+use your boost
+use the boost
+hit the boost
+boost now
+fire the boost
+turbo
+turbo boost
+hit the turbo
+use the turbo
+nitro
+hit the nitro
+use your nitro
+nitrous
+give me a boost
+give it a boost
+activate boost
+engage the turbo
+boost it
+press the boost button
+spend a boost
+burst of speed
+quick burst of speed
+do a quick sprint
+sprint
+rocket boost
+launch the nitro
+time for a boost
+light the rockets
+use a boost on this straight
+~I want to use my boost
+~now would be a good time for the turbo
+save nothing, boost
+boost past the trees
+super speed
+kick in the turbo
+get a speed boost
+power up
+
+[tactic=overtake]
+overtake
+overtake them
+overtake him
+overtake the other car
+overtake that car
+pass them
+pass him
+pass the other car
+pass that car
+get past them
+get past him
+get past the other car
+go past them
+go around them
+go round him
+drive around the car in front
+get in front
+get in front of them
+get ahead of them
+get ahead of the other car
+take the lead
+steal the lead
+get back in front
+win back first place
+move into first place
+get into first
+catch up and pass them
+leave them behind
+don't let them stay in front
+beat them to the front
+slip past them
+squeeze past
+pull out and pass
+swing out and get by them
+~I want to be in front
+~I need to be first
+~they're in front, do something about it
+~we're losing, get past
+make a pass
+go for the overtake
+pip is ahead, get past him
+get by juniper
+pass biscuit
+overtake pip
+get around juniper
+
+[tactic=block]
+block
+block them
+block him
+block the other car
+block that car
+block the road
+block the way
+block the trail
+defend
+defend your position
+defend the lead
+hold your position
+hold the lead
+hold them off
+hold them back
+keep them behind you
+keep him behind
+keep the other car behind you
+don't let them pass
+don't let him pass
+don't let them by
+don't let them overtake
+don't let them get past
+stop them from passing
+stop them overtaking
+stop him getting past
+get in their way
+get in his way
+stay in front of them
+stay in front
+stay ahead of them
+protect the lead
+protect first place
+cut them off
+cut him off
+shut the door on them
+close the gap so they can't pass
+~they're trying to get past, stop them
+~he wants to pass, don't allow it
+guard the inside
+no way past
+block pip
+don't let juniper past
+keep biscuit behind you
+
+[speed=slow]
+first gear please
+pop it in second gear
+stay in second
+change down to first gear
+
+[speed=normal]
+third gear
+put it in third
+shift to third gear
+use a middle gear
+
+[speed=fast]
+fourth gear
+put it in fourth
+shift up to fifth
+stick it in sixth gear
+change up to top gear
+sixth gear please
+fifth please
+use fourth gear
+
+[direction=reverse]
+reverse gear
+put it into reverse gear
+shift into reverse gear
+use the reverse gear
+
+[speed=slower]
+change down a gear
+drop a gear
+shift down
+
+[speed=faster]
+change up a gear
+go up a gear
+shift up
+
+[mixed]
+race past them quickly => tactic=overtake speed=faster
+speed up and pass them => tactic=overtake speed=faster
+go faster and get in front => tactic=overtake speed=faster
+go fast and block them => tactic=block speed=fast
+slow down and block him => tactic=block speed=slower
+floor it and overtake => tactic=overtake speed=fast
+use your boost and turn the lights on => tactic=boost headlights=on
+go to the lighthouse and boost => destination=landmark tactic=boost
+boost to the finish => destination=landmark tactic=boost
+beat them to the finish => destination=landmark tactic=overtake
+don't overtake, just block => tactic=block
+don't block, overtake => tactic=overtake
+don't boost, slow down => speed=slower
+slow down, the bend is coming => speed=slower
+slow down then boost => speed=slower tactic=boost
+drift past them => move=drift tactic=overtake
+
+[none]
+who is winning
+are we winning
+who's in front
+am I first
+what place are we in
+how many boosts do I have
+do you have a turbo
+is boosting cheating
+that was a great overtake
+nice block
+what a race
+good race
+I passed my driving test
+I play with building blocks
+they blocked me on instagram
+that overtake was close
+that boosted my mood
+drive somewhere different
+take me to a different place
+find a brand new place
+go to another map
+invent a new destination
+visit an unknown place
+bump into them
+crash into the other car
+ram them
+throw a banana at them

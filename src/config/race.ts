@@ -1,0 +1,31 @@
+/** "AI race mode". Speeds are in m/s, distances in metres. */
+export const raceConfig = {
+  /** Seconds before the start, the last three of them counted out loud. */
+  countdown: 6,
+  /** How far each car keeps from the middle of the trail. */
+  lane: 1.7,
+  /** Every car races with this engine, so the driver matters more than the car. */
+  engine: { topSpeed: 30, reverseSpeed: 7.5, acceleration: 6, braking: 9.5, coasting: 1.1 },
+  /** 0..1, how well every car copes with rock and sand. */
+  allTerrain: 1,
+  /** Boosts per race, seconds each, and what one adds to the car's speed and push. */
+  boosts: 2,
+  boostFor: 3,
+  boostSpeed: 8,
+  boostPush: 5,
+  /** Overtaking: how much faster, how far ahead the other car may be, when it is done, and when it gives up. */
+  passSpeed: 4,
+  passReach: 60,
+  passClear: 9,
+  passFor: 14,
+  /** Seconds of keeping in front of the other car. */
+  blockFor: 8,
+  /** Sideways metres per second when changing lanes. */
+  laneChange: 2.5,
+  /** Metres apart that still count as side by side. */
+  level: 3,
+  /** Metres from the landmark that count as finished. */
+  finish: 16,
+  /** Seconds the second car gets to finish after the first. */
+  graceTime: 15,
+};

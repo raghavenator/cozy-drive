@@ -8,7 +8,7 @@ export class Input {
 
   constructor(target: Window = window) {
     target.addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || Input.isTyping(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || Input.isTyping(e)) return;
       // Space must still press a focused button or switch.
       const control = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
       if (Input.captured.has(e.code) && !control) e.preventDefault();
@@ -33,7 +33,9 @@ export class Input {
     this.handlers.set(code, handler);
   }
 
-  private static isTyping(target: EventTarget | null): boolean {
-    return target instanceof HTMLInputElement && target.type !== 'checkbox';
+  private static isTyping({ target, code }: KeyboardEvent): boolean {
+    if (!(target instanceof HTMLInputElement) || target.type === 'checkbox') return false;
+    // Arrows do nothing in an empty text box, so they can still drive the car.
+    return !(target.type === 'text' && !target.value && code.startsWith('Arrow'));
   }
 }

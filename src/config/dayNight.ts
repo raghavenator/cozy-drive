@@ -18,6 +18,8 @@ export interface SkyKey {
 export const dayNightConfig = {
   /** Real minutes for a full day. */
   minutes: 14,
+  /** Hours per second when the car is asked for a time of day. */
+  skipSpeed: 3.5,
   /** Hours around a place's own hour over which its signature light blends in. */
   signatureHours: 3,
   sunrise: 5.5,

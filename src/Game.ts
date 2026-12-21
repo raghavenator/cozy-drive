@@ -16,6 +16,10 @@ import { environments } from './environments';
 import type { EnvironmentConfig } from './environments/types';
 import { LightState, resolveLight } from './sky/DayNight';
 import { Sky } from './sky/Sky';
+import { RaceMode } from './race/RaceMode';
+import { ModelBrain } from './talk/ModelBrain';
+import { TalkMode } from './talk/TalkMode';
+import { wordMatcher } from './talk/wordMatcher';
 import { ArrivalCard, type NextDrive } from './ui/ArrivalCard';
 import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
@@ -68,6 +72,10 @@ export class Game {
   private readonly menu: PauseMenu;
   private readonly title: TitleScreen;
   private readonly touch: TouchControls;
+  private readonly talk: TalkMode;
+  private readonly race: RaceMode;
+  /** An AI race is on, or its result is showing. */
+  private racing = false;
   private debug: DebugPanel;
   private readonly view = new Vector3();
   private headlights = false;
@@ -75,6 +83,8 @@ export class Game {
   private time = 0;
   /** Hour of day, used while the day/night cycle is on. Typing one in the tuning panel turns it on. */
   private hourNow = this.env.hour;
+  /** An hour the player asked for. The clock runs forward to it, then waits. */
+  private hourAsked: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -101,11 +111,29 @@ export class Game {
     ui.append(hudRoot);
     this.hud = new Hud(hudRoot);
     this.touch = new TouchControls(ui, {
-      onCamera: () => this.canAct() && this.rig.cycle(),
+      onCamera: () => this.canDrive() && this.rig.cycle(),
       onPhoto: () => this.photoPressed(),
-      onReset: () => this.canAct() && this.physics.resetUpright(),
+      onReset: () => this.canDrive() && this.physics.resetUpright(),
       onHeadlights: () => this.setHeadlights(!this.headlights),
     });
+    const shared = {
+      car: this.physics,
+      world: () => this.world,
+      setHour: (hour: number) => void (this.hourAsked = hour),
+      setRain: (on: boolean) => this.setRain(on),
+    };
+    // One model reads for every car.
+    const brain = new ModelBrain(wordMatcher);
+    this.talk = new TalkMode(ui, brain, {
+      ...shared,
+      setHeadlights: (on) => this.setHeadlights(on),
+      tactic: () => "but there's nobody to race here, so try AI race mode",
+      nextCamera: () => {
+        this.rig.cycle();
+        return true;
+      },
+    });
+    this.race = new RaceMode(ui, brain, { ...shared, scene: this.scene, ground, model: () => this.model });
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
     this.menu = new PauseMenu(ui, {
       environments,
@@ -130,15 +158,20 @@ export class Game {
       onDrive: () => this.leaveTitle(),
     });
     this.touch.setStickRight(settings.stickRight);
+    document.body.classList.toggle('talking', settings.talk);
     this.debug = this.createDebugPanel();
     this.applyEnvironment();
     this.showTitle();
 
-    this.input.onPress('KeyR', () => this.canAct() && this.physics.resetUpright());
-    this.input.onPress('KeyC', () => this.canAct() && this.rig.cycle());
+    this.input.onPress('KeyR', () => this.canDrive() && this.physics.resetUpright());
+    this.input.onPress('KeyC', () => this.canDrive() && this.rig.cycle());
     this.input.onPress('KeyP', () => this.photoPressed());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
+    this.input.onPress('Enter', () => {
+      if (this.canAct() && this.racing) this.race.focus();
+      else if (this.canAct() && settings.talk) this.talk.focus();
+    });
     this.input.onPress('Escape', () => this.pressEscape());
     this.input.onPress('Backquote', () => this.debug.toggle());
 
@@ -157,18 +190,24 @@ export class Game {
 
     // Photo mode and the menu freeze the car but not the sky or the wind.
     const moving = !this.rig.photoMode && !this.menu.open;
+    let alpha = 1;
     if (moving) {
-      const alpha = this.clock.advance(dt, (step) => this.simulate(step));
+      alpha = this.clock.advance(dt, (step) => this.simulate(step));
       this.model.update(this.physics, alpha, dt);
       this.checkArrival();
     }
-    const car = this.model.root;
+    const { height } = this.renderer.domElement;
+    const light = this.effectLight;
+    if (this.racing) this.race.draw(alpha, dt, moving, this.time, height, light);
+    this.rig.race = this.racing ? this.race.view : null;
+    // Everything that follows the car follows the leader of a race.
+    const car = this.rig.race?.cars[0] ?? this.model.root;
     const { camera } = this.rig;
+    // On phones the message boxes are at the top, in front of the view.
+    this.rig.covered = document.body.classList.contains('touch') ? Math.max(this.talk.bottom, this.race.bottom) / window.innerHeight : 0;
     if (!this.menu.open) this.rig.update(car, this.physics, dt);
     this.updateLight(dt);
     this.sky.update(this.renderer, this.time, dt, camera.position, car.position);
-    const { height } = this.renderer.domElement;
-    const light = this.effectLight;
     this.atmosphere.update({
       time: this.time, camera: camera.position, car: this.model, pixelHeight: height, light: this.light, brightness: light, rain: this.rain,
     });
@@ -178,13 +217,19 @@ export class Game {
     this.world.update(this.time, dt, car.position, camera.position);
     this.hud.update(this.physics.forwardSpeed, this.physics.flippedTime > 1, dt);
     this.pointCompass();
-    this.touch.setMode(this.rig.photoMode ? 'photo' : this.canAct() ? 'drive' : 'hidden');
+    this.touch.setMode(this.rig.photoMode ? 'photo' : this.canDrive() ? 'drive' : 'hidden');
+    this.talk.setVisible(settings.talk && this.canAct());
+    this.race.setVisible(this.racing && this.canAct());
     this.debug.update(dt);
     this.post.render(dt);
   }
 
   private simulate(dt: number): void {
-    this.drive.update(this.journey === 'title' ? PARKED : this.journey === 'arrived' ? this.parkingKeys() : this.playerKeys(), this.physics.forwardSpeed, dt);
+    if (this.racing) {
+      this.race.step(dt);
+      return;
+    }
+    this.drive.update(this.driverKeys(dt), this.physics.forwardSpeed, dt);
     this.physics.step(dt, this.drive);
     // Ease off speed on arrival, whichever way the car is moving.
     if (this.journey === 'arrived') this.physics.velocity.multiplyScalar(Math.exp(-1.1 * dt));
@@ -193,6 +238,12 @@ export class Game {
   }
 
   private readonly pushCar = (solid: Solid) => this.physics.pushFrom(solid.x, solid.z, solid.radius);
+
+  private driverKeys(dt: number): DriveKeys {
+    if (this.journey === 'title') return PARKED;
+    if (this.journey === 'arrived') return this.parkingKeys();
+    return settings.talk ? this.talk.keys(this.playerKeys(), dt) : this.playerKeys();
+  }
 
   private playerKeys(): DriveKeys {
     const touch = this.touch.read();
@@ -209,6 +260,10 @@ export class Game {
   }
 
   private checkArrival(): void {
+    if (this.racing) {
+      if (this.journey === 'driving' && this.race.race.over) this.arrive();
+      return;
+    }
     const distance = this.goalDistance();
     if (this.journey === 'driving' && distance < ARRIVE_RADIUS) this.arrive();
     else if (this.journey === 'exploring' && distance > REARM_RADIUS) {
@@ -224,7 +279,8 @@ export class Game {
     this.rig.setArrival(goal.clone().lerp(lookout, 0.5), this.world.arrivalView);
     this.hud.setVisible(false);
     this.menu.setVisible(false);
-    this.card.show(this.env.destination);
+    if (this.racing) this.card.showRace(...this.race.result);
+    else this.card.show(this.env.destination);
     this.audio.arrive();
   }
 
@@ -257,7 +313,11 @@ export class Game {
 
   /** The car waits at A while the player picks a place and a car. */
   private showTitle(): void {
-    this.startDrive();
+    if (this.hourAsked !== null) {
+      this.hourAsked = null;
+      this.hourNow = this.env.hour;
+    }
+    this.startDrive(0, false);
     this.journey = 'title';
     this.rig.title = true;
     this.hud.setVisible(false);
@@ -292,6 +352,8 @@ export class Game {
     this.refreshDebug();
     this.menu.refresh(this.env, vehicle);
     this.title.refresh(this.env, vehicle);
+    // A different car cannot join halfway through a race.
+    if (this.racing) this.startDrive();
   }
 
   /** Rebuild the tuning panel for the current car and place. */
@@ -310,10 +372,14 @@ export class Game {
 
   /** Move the clock and weather along and light the scene to match. */
   private updateLight(dt: number): void {
-    if (settings.dayNight) this.hourNow = (this.hourNow + (dt * 24) / (dayNightConfig.minutes * 60)) % 24;
+    if (this.hourAsked !== null) {
+      const left = (this.hourAsked - this.hourNow + 24) % 24;
+      this.hourNow = (this.hourNow + Math.min(left, dt * dayNightConfig.skipSpeed)) % 24;
+    } else if (settings.dayNight) this.hourNow = (this.hourNow + (dt * 24) / (dayNightConfig.minutes * 60)) % 24;
+    const clock = settings.dayNight || this.hourAsked !== null;
     this.rain = damp(this.rain, settings.rain && this.env.canRain ? 1 : 0, 0.8, dt);
-    resolveLight(this.env, settings.dayNight ? this.hourNow : null, this.rain, this.light);
-    this.sky.light(this.light, settings.dayNight);
+    resolveLight(this.env, clock ? this.hourNow : null, this.rain, this.light);
+    this.sky.light(this.light, clock);
     // Lamps come on at dusk and go off at dawn. H still works in between.
     const dark = this.light.night > 0.45;
     if (dark !== this.wasDark) {
@@ -323,7 +389,7 @@ export class Game {
   }
 
   /** Park the car on the trail, at A unless told otherwise, facing along it. */
-  private startDrive(z = 0): void {
+  private startDrive(z = 0, race = settings.race): void {
     if (this.rig.photoMode) this.togglePhotoMode();
     this.leaveArrival();
     this.journey = 'driving';
@@ -334,9 +400,15 @@ export class Game {
     const { route } = this.world.terrain;
     const x = route.xAt(z);
     this.physics.placeAt(x, z, Math.atan2(route.xAt(z + 4) - x, 4));
+    if (this.racing && !race) this.race.stop();
+    this.racing = race;
+    document.body.classList.toggle('racing', race);
+    this.physics.config = this.vehicle;
+    if (race) this.race.start(this.vehicle, z, this.headlights);
     this.model.update(this.physics, 1, 0);
     this.world.prepare(this.model.root.position);
     this.rig.snap(this.model.root);
+    this.talk.reset();
   }
 
   private goalDistance(): number {
@@ -354,6 +426,11 @@ export class Game {
 
   private canAct(): boolean {
     return !this.rig.photoMode && !this.menu.open && this.journey !== 'arrived' && this.journey !== 'title';
+  }
+
+  /** The player's own hands are on the wheel. */
+  private canDrive(): boolean {
+    return this.canAct() && !this.racing;
   }
 
   private photoPressed(): void {
@@ -380,6 +457,15 @@ export class Game {
     this.menu.setHeadlights(on);
     this.touch.setHeadlights(on);
     this.model.setHeadlights(on);
+    this.race.setHeadlights(on);
+  }
+
+  private setRain(on: boolean): boolean {
+    if (!this.env.canRain) return false;
+    settings.rain = on;
+    saveSettings();
+    this.menu.refresh();
+    return true;
   }
 
   private get quality(): Quality {
@@ -403,6 +489,7 @@ export class Game {
     settings.environment = env.id;
     saveSettings();
     this.hourNow = env.hour;
+    this.hourAsked = null;
     this.rebuildSky();
     this.refreshDebug();
     this.loadWorld(this.env.trail.seed);
@@ -429,6 +516,7 @@ export class Game {
     this.audio.applySettings();
     this.post.setMiniature(settings.miniature);
     this.touch.setStickRight(settings.stickRight);
+    document.body.classList.toggle('talking', settings.talk);
     if (settings.quality === this.appliedQuality) return;
     this.appliedQuality = settings.quality;
     this.post.setMultisampling(this.quality.multisampling);

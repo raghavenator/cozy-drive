@@ -1,5 +1,7 @@
 export const cameraConfig = {
   chase: {
+    /** Where the car usually is on screen, 0 = top, 1 = bottom. */
+    screenY: 0.6,
     distance: 15,
     /** Extra distance at speedRef. */
     distanceAtSpeed: 2,
@@ -25,6 +27,21 @@ export const cameraConfig = {
     /** 0..1, how much body roll and pitch reaches the camera. */
     tilt: 0.55,
     smoothing: 14,
+  },
+  /** AI race mode: behind both cars, pulling back as they spread out. */
+  race: {
+    /** Where the car usually is on screen, 0 = top, 1 = bottom. */
+    screenY: 0.48,
+    distance: 17,
+    height: 6.5,
+    /** Extra distance and height for each metre between the cars. */
+    distancePerGap: 0.8,
+    heightPerGap: 0.36,
+    /** From this gap to the next, the camera lets go of the car behind and follows the leader. */
+    gapFrom: 32,
+    gapTo: 55,
+    follow: 3,
+    fov: 48,
   },
   /** The slow orbit after arriving. */
   arrival: {

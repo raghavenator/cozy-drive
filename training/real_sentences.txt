@@ -1,0 +1,33 @@
+# What a real person typed when asked for 30 things to say to the car, before seeing phrases.txt.
+# They shaped the command list (reverse, turns and drifts came from here), so they are a check on
+# real wording but not the final exam. Never used for training.
+Drive to the finish in reverse => destination=landmark direction=reverse
+Drive to start in reverse => destination=start direction=reverse
+Drive faster => speed=faster
+Drive at max speed => speed=fast
+Slow down => speed=slower
+Slowly reverse => direction=reverse speed=slow
+Flash your lights in a beat =>
+Make the camera cinematic => camera=next
+Go to finish => destination=landmark
+Drive slowly => speed=slow
+Do some drifts => move=drift
+Become drift king => move=drift
+Drive to a new location =>
+Drive in reverse to a new location => direction=reverse
+Drive in first gear => speed=slow
+Drive in fifth gear => speed=fast
+Drive in reverse gear => direction=reverse
+Go home => destination=start
+Go to destination => destination=landmark
+Go to pin => destination=landmark
+Go to marker => destination=landmark
+Drive to pin => destination=landmark
+Drive to marker => destination=landmark
+Dive in reverse at max speed => direction=reverse speed=fast
+Go in reverse => direction=reverse
+Speed up => speed=faster
+Take a right => move=right
+Take a left => move=left
+Drift right => move=driftRight
+Drift left => move=driftLeft

@@ -1,0 +1,127 @@
+import { onTap } from './onTap';
+
+/** Message box for "Talk to the car": what it said last, what it understood, examples to tap and a place to type. */
+export class TalkBox {
+  private readonly root = document.createElement('form');
+  private readonly line: HTMLElement;
+  private readonly heard: HTMLElement;
+  private readonly examples: HTMLElement;
+  private readonly loading: HTMLElement;
+  private readonly input: HTMLInputElement;
+  private visible = false;
+
+  /** Tab in the text box calls this, when set. */
+  onTab: (() => void) | null = null;
+
+  constructor(parent: HTMLElement, private readonly onSend: (text: string) => void, private readonly label = 'the car') {
+    this.root.className = 'talk';
+    this.root.inert = true;
+    this.root.setAttribute('aria-label', `Talk to ${label}`);
+    this.root.innerHTML = `
+      <p role="status"></p>
+      <div class="heard"></div>
+      <small class="note"></small>
+      <div class="examples" role="group" aria-label="Examples to tap"></div>
+      <div class="message">
+        <input type="text" aria-label="Message to ${this.label}" placeholder="Find a nice view" maxlength="160" autocomplete="off" enterkeyhint="send">
+        <button type="submit">Send</button>
+      </div>`;
+    parent.append(this.root);
+    this.line = this.root.querySelector('p')!;
+    this.heard = this.root.querySelector('.heard')!;
+    this.examples = this.root.querySelector('.examples')!;
+    this.loading = this.root.querySelector('.note')!;
+    this.input = this.root.querySelector('input')!;
+    const button = this.root.querySelector<HTMLButtonElement>('.message button')!;
+    this.root.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.send();
+    });
+    // The submit event covers Enter. A tap may come while a thumb is on the joystick.
+    button.type = 'button';
+    onTap(button, () => this.send());
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.input.blur();
+      if (e.key === 'Tab' && this.onTab) {
+        e.preventDefault();
+        this.onTab();
+      }
+    });
+  }
+
+  setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    this.root.inert = !visible;
+    this.root.classList.toggle('shown', visible);
+    if (!visible) this.input.blur();
+  }
+
+  /** The car's reply. `heard` is the player's message and `understood` what the model made of it. */
+  say(text: string, heard = '', understood: string[] = []): void {
+    this.line.textContent = text;
+    this.heard.replaceChildren();
+    if (!heard) return;
+    const quote = document.createElement('q');
+    quote.textContent = heard;
+    this.heard.append(quote);
+    for (const part of understood.length ? understood : ['no command found']) {
+      const tag = document.createElement('b');
+      tag.textContent = part;
+      this.heard.append(tag);
+    }
+  }
+
+  /** Offer messages to tap, `count` at a time. A used one is swapped for the next in line. */
+  offer(messages: readonly string[], count = messages.length): void {
+    let next = count;
+    this.examples.replaceChildren(...messages.slice(0, count).map((message) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = message;
+      // Leaves the text box focused, or a phone's keyboard closed.
+      button.addEventListener('mousedown', (e) => e.preventDefault());
+      onTap(button, () => {
+        this.onSend(button.textContent!);
+        if (count < messages.length) button.textContent = messages[next++ % messages.length];
+      });
+      return button;
+    }));
+  }
+
+  /** Where the box ends, in pixels from the top of the screen. */
+  get bottom(): number {
+    return this.visible ? this.root.getBoundingClientRect().bottom : 0;
+  }
+
+  /** Put something above the reply, such as whose box this is. */
+  prepend(element: HTMLElement): void {
+    this.root.prepend(element);
+  }
+
+  setPlaceholder(text: string): void {
+    this.input.placeholder = text;
+  }
+
+  get focused(): boolean {
+    return document.activeElement === this.input;
+  }
+
+  /** A quiet line under the reply, such as download progress. */
+  note(text: string): void {
+    this.loading.textContent = text;
+  }
+
+  focus(): void {
+    this.input.focus({ preventScroll: true });
+  }
+
+  private send(): void {
+    const text = this.input.value.trim();
+    if (!text) return;
+    this.input.value = '';
+    // Ready for the next message. A tap on the button takes the focus away.
+    this.focus();
+    this.onSend(text);
+  }
+}

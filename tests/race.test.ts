@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { environments } from '../src/environments';
+import { bump } from '../src/race/bump';
+import { Race, raceCar } from '../src/race/Race';
+import { vehicles } from '../src/vehicle';
+import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
+import { Terrain } from '../src/world/Terrain';
+
+const DT = 1 / 120;
+
+describe.each(environments.map((env) => [env.id, env] as const))('race in %s', (_, env) => {
+  const terrain = new Terrain(env, env.trail.seed);
+
+  it.each([[0, 1], [1, 2], [2, 0]])('cars %i and %i both finish flat out, close together', (a, b) => {
+    const cars = [a, b].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
+    const race = new Race([cars[0], cars[1]]);
+    race.start(terrain);
+    for (const { pilot } of race.racers) {
+      pilot.setSpeed('fast');
+      pilot.setSpeed('faster');
+    }
+    while (race.finished.length < 2 && race.clock < 300) {
+      race.step(DT, terrain, (car) => {
+        for (const rock of terrain.climb?.boulders ?? []) car.pushFrom(rock.x, rock.z, rock.radius);
+        const edge = terrain.edgeSolid(car.position.x, car.position.z);
+        if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+      });
+    }
+    const [first, second] = race.finished;
+    expect(race.finished.length).toBe(2);
+    // Boulders can hold one car up on the climb.
+    expect(second.time! - first.time!).toBeLessThan(terrain.climb ? 40 : 4);
+  });
+});
+
+describe.each(environments.map((env) => [env.id, env] as const))('racing moves in %s', (_, env) => {
+  const terrain = new Terrain(env, env.trail.seed);
+
+  /** Both cars rolling at the same pace, the second one `gap` metres behind. */
+  function setUp(gap: number) {
+    const cars = [0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
+    const race = new Race([cars[0], cars[1]]);
+    race.start(terrain);
+    race.clock = 0;
+    race.racers.forEach(({ car }, i) => {
+      const z = 45 - i * gap;
+      car.placeAt(terrain.route.xAt(z) + (i ? -1.7 : 1.7), z, Math.atan2(terrain.route.xAt(z + 4) - terrain.route.xAt(z), 4));
+    });
+    const run = (seconds: number, until = () => false) => {
+      let t = 0;
+      for (; t < seconds && !until(); t += DT) race.step(DT, terrain, (car) => {
+        const edge = terrain.edgeSolid(car.position.x, car.position.z);
+        if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+      });
+      return t;
+    };
+    const lead = () => cars[0].position.z - cars[1].position.z;
+    return { race, front: race.racers[0], back: race.racers[1], run, lead };
+  }
+
+  it('boosts twice, and no more', () => {
+    const { race, back, run, lead } = setUp(20);
+    run(3);
+    const before = lead();
+    expect(race.use('boost', back, terrain)).toContain('1 left');
+    run(4);
+    expect(before - lead()).toBeGreaterThan(5);
+    expect(back.car.up.y).toBeGreaterThan(0.8);
+    race.use('boost', back, terrain);
+    expect(race.use('boost', back, terrain)).toContain('no boosts');
+  });
+
+  it('overtakes a car at the same pace, but a block holds it up', () => {
+    const free = setUp(15);
+    free.run(1);
+    expect(free.race.use('overtake', free.front, terrain)).toContain('already in front');
+    expect(free.race.use('block', free.back, terrain)).toContain('from in front');
+    free.race.use('overtake', free.back, terrain);
+    const time = free.run(14, () => free.lead() < -2);
+    expect(time).toBeLessThan(13);
+
+    const held = setUp(15);
+    held.run(1);
+    held.race.use('block', held.front, terrain);
+    held.race.use('overtake', held.back, terrain);
+    held.run(7);
+    expect(held.lead()).toBeGreaterThan(1);
+  });
+});
+
+it('keeps two cars from driving through each other', () => {
+  const terrain = new Terrain(environments[5], environments[5].trail.seed);
+  const [a, b] = vehicles.map((v) => new VehiclePhysics(raceCar(v), terrain.ground));
+  a.placeAt(0, 30, 0);
+  b.placeAt(0, 38, 0);
+  const go = { pedal: 1, steer: 0, handbrake: 0 };
+  const wait = { pedal: 0, steer: 0, handbrake: 0 };
+  let closest = Infinity;
+  for (let t = 0; t < 4; t += DT) {
+    a.step(DT, go);
+    b.step(DT, wait);
+    bump(a, b);
+    closest = Math.min(closest, a.position.distanceTo(b.position));
+  }
+  // It shoves the parked car along instead of passing through or stopping dead.
+  expect(closest).toBeGreaterThan(2.5);
+  expect(b.position.z).toBeGreaterThan(42);
+});
