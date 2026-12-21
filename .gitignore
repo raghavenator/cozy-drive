@@ -2,3 +2,7 @@ node_modules
 dist
 *.local
 training/*.jsonl
+training/.venv
+training/.cache
+training/models
+__pycache__
