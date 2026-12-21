@@ -17,8 +17,8 @@ python -m venv training/.venv
 training/.venv/Scripts/python -m pip install -r training/requirements.txt
 training/.venv/Scripts/python training/build_dataset.py
 training/.venv/Scripts/python training/train_answer_layer.py
-training/.venv/Scripts/python training/fine_tune.py average 1
-training/.venv/Scripts/python training/export_model.py training/models/average-1.pt
+training/.venv/Scripts/python training/fine_tune.py average 0
+training/.venv/Scripts/python training/export_model.py training/models/average-0.pt
 ```
 
 MiniLM (about 90 MB) downloads into `training/.cache` on the first run.
@@ -29,7 +29,7 @@ MiniLM (about 90 MB) downloads into `training/.cache` on the first run.
 - **Validation**: checked while building, to compare versions. Its hand-written sentences are kept out of training, but the same author wrote both, so scores here will look better than real life.
 - **Test**: written by real people who have not seen `phrases.txt`, and used only for the final comparison. Still to be collected.
 
-A sentence only counts as right if every slot is right. "Go" is optional when a place, speed, direction or move is given.
+A sentence only counts as right if every slot is right. "Go" is optional when a place, speed, direction, move or racing move is given.
 
 ## Results, first command list
 
@@ -75,3 +75,19 @@ everything was retrained. Validation is now 842 sentences and harder than before
 - Shrinking takes the model from 90 MB to 23 MB and changes the answer on about 4% of sentences.
 - In the browser it reads a sentence in 10 to 21 ms on a desktop PC. Phones have not been measured.
 - Typical mistakes: sayings it never met ("pedal to the metal"), "don't" in front of a command, typos, and gears.
+
+## Results, with race commands
+
+AI race mode needed boost, overtake and block. Examples about gears and new places went in at the same time. Validation
+is now 954 sentences, 110 of them with a racing move, so scores do not compare exactly with the table above.
+
+| Version | Validation, all | Real person |
+|---|---|---|
+| Word matching | 40% (384/954) | 19/30 |
+| Fine-tuned, run 0 | 80.8% | 27/30 |
+| Fine-tuned, run 1 | 80.0% | 27/30 |
+| Run 0 shrunk to 8 bits, as used in the game | 79.9% | 28/30 |
+
+- This still misses the 90% target.
+- Run 0 on sentences with a racing move: 83.6% fully right. On the 844 without one: 80.5%, with 2 racing moves imagined.
+- The gear and place examples were added because of mistakes on the 30 real sentences, so that score is now flattering.
