@@ -5,6 +5,7 @@ export class TalkBox {
   private readonly root = document.createElement('form');
   private readonly line: HTMLElement;
   private readonly understood: HTMLElement;
+  private readonly loading: HTMLElement;
   private readonly input: HTMLInputElement;
   private visible = false;
 
@@ -15,6 +16,7 @@ export class TalkBox {
     this.root.innerHTML = `
       <p role="status"></p>
       <small></small>
+      <small class="note"></small>
       <div>
         <input type="text" aria-label="Message to the car" placeholder="Find a nice view" maxlength="160" autocomplete="off" enterkeyhint="send">
         <button type="submit">Send</button>
@@ -22,6 +24,7 @@ export class TalkBox {
     parent.append(this.root);
     this.line = this.root.querySelector('p')!;
     this.understood = this.root.querySelector('small')!;
+    this.loading = this.root.querySelector('.note')!;
     this.input = this.root.querySelector('input')!;
     const button = this.root.querySelector('button')!;
     this.root.addEventListener('submit', (e) => {
@@ -45,6 +48,11 @@ export class TalkBox {
   say(text: string, understood = ''): void {
     this.line.textContent = text;
     this.understood.textContent = understood;
+  }
+
+  /** A quiet line under the reply, such as download progress. */
+  note(text: string): void {
+    this.loading.textContent = text;
   }
 
   focus(): void {

@@ -1,0 +1,66 @@
+import { type Brain, type Command, NOTHING } from './commands';
+import type { FromWorker, ToWorker } from './modelWorker';
+
+/** The trained model, running in a background worker. Falls back to `backup` while loading or if it breaks. */
+export class ModelBrain implements Brain {
+  state: 'waiting' | 'loading' | 'ready' | 'failed' = 'waiting';
+  private worker: Worker | null = null;
+  private nextId = 0;
+  private readonly waiting = new Map<number, { text: string; answer(command: Command | null | Promise<Command | null>): void }>();
+
+  constructor(private readonly backup: Brain, private readonly onChange: (progress: number) => void) {}
+
+  get name(): string {
+    return this.state === 'ready' ? 'trained model' : this.backup.name;
+  }
+
+  /** Starts the download, once. About 23 MB for the model and 4 MB for the code that runs it. */
+  load(): void {
+    if (this.state !== 'waiting') return;
+    this.state = 'loading';
+    try {
+      this.worker = new Worker(new URL('./modelWorker.ts', import.meta.url), { type: 'module' });
+      this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => this.receive(data);
+      this.worker.onerror = (e) => this.fail(e.message);
+      this.send({ load: new URL('talk/', document.baseURI).href });
+      this.onChange(0);
+    } catch (error) {
+      this.fail(String(error));
+    }
+  }
+
+  read(text: string): Promise<Command | null> {
+    if (this.state !== 'ready') return this.backup.read(text);
+    return new Promise((answer) => {
+      const id = this.nextId++;
+      this.waiting.set(id, { text, answer });
+      this.send({ id, text });
+    });
+  }
+
+  private send(message: ToWorker): void {
+    this.worker!.postMessage(message);
+  }
+
+  private receive(message: FromWorker): void {
+    if ('progress' in message) this.onChange(message.progress);
+    else if ('ready' in message) {
+      this.state = 'ready';
+      this.onChange(100);
+    } else if ('failed' in message) this.fail(message.failed);
+    else {
+      this.waiting.get(message.id)?.answer(message.command && ({ ...NOTHING, ...message.command } as Command));
+      this.waiting.delete(message.id);
+    }
+  }
+
+  private fail(reason: string): void {
+    console.warn('The language model is not available, using word matching instead.', reason);
+    this.state = 'failed';
+    this.worker?.terminate();
+    this.worker = null;
+    for (const { text, answer } of this.waiting.values()) answer(this.backup.read(text));
+    this.waiting.clear();
+    this.onChange(0);
+  }
+}

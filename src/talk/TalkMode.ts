@@ -3,7 +3,8 @@ import type { DriveKeys } from '../vehicle/DriveInput';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { World } from '../world/World';
 import { Autopilot } from './Autopilot';
-import { type Brain, type Command, type Destination, summarise } from './commands';
+import { type Command, type Destination, summarise } from './commands';
+import { ModelBrain } from './ModelBrain';
 import { wordMatcher } from './wordMatcher';
 
 /** Hour of day for each time the car can be asked for. */
@@ -21,8 +22,8 @@ export interface TalkHooks {
 
 /** "Talk to the car": reads what the player types and gets the car to do it. */
 export class TalkMode {
-  /** What turns words into commands. Swap this to change how the car understands. */
-  brain: Brain = wordMatcher;
+  /** What turns words into commands. Word matching covers for the model until it has loaded. */
+  readonly brain = new ModelBrain(wordMatcher, (progress) => this.showLoading(progress));
   private readonly box: TalkBox;
   private readonly pilot = new Autopilot((at) => this.box.say(`Here we are, ${this.nameOf(at)}. Where to next?`));
 
@@ -37,6 +38,8 @@ export class TalkMode {
   }
 
   setVisible(visible: boolean): void {
+    // Nobody else pays for the download.
+    if (visible) this.brain.load();
     this.box.setVisible(visible);
   }
 
@@ -113,6 +116,15 @@ export class TalkMode {
       done.push('new camera view');
     }
     return `Okay, ${done.join(', ')}.`;
+  }
+
+  private showLoading(progress: number): void {
+    this.box.note({
+      waiting: '',
+      loading: `Learning English, ${progress}%. You can already talk to me in simple words.`,
+      ready: '',
+      failed: 'I could not load my language model, so simple words work best.',
+    }[this.brain.state]);
   }
 
   private nameOf(place: Destination): string {
