@@ -69,6 +69,9 @@ export class TalkMode {
     const done: string[] = [];
 
     this.pilot.setSpeed(command.speed);
+    const reverse = command.direction === 'reverse';
+    // Anything new is done nose first unless the player says otherwise.
+    if (command.destination !== 'none' || command.drive === 'turnBack') this.pilot.backwards = reverse;
     if (command.drive === 'stop') {
       this.pilot.mode = 'parked';
       done.push('stopping here');
@@ -78,11 +81,18 @@ export class TalkMode {
     } else if (command.drive === 'turnBack') {
       const leaving = this.pilot.turnBack(car, terrain);
       done.push(leaving ? 'turning back' : `we're already at ${this.nameOf(this.pilot.destination)}`);
-    } else if (command.drive === 'go') {
+    } else if (command.direction !== 'none') {
+      this.pilot.drive(reverse, car, terrain);
+    } else if (command.drive === 'go' || (this.pilot.mode !== 'driving' && command.speed !== 'none' && command.speed !== 'slower')) {
       const { destination } = this.pilot;
       done.push(this.pilot.resume(car, terrain) ? `heading for ${this.nameOf(destination)}` : `we're already at ${this.nameOf(destination)}`);
     }
 
+    if (command.direction !== 'none') done.push(reverse ? 'driving backwards' : 'driving forwards');
+    if (command.move !== 'none') {
+      this.pilot.perform(command.move, car, terrain);
+      done.push({ left: 'turning left', right: 'turning right', drift: 'time to drift', driftLeft: 'drifting left', driftRight: 'drifting right' }[command.move]);
+    }
     if (command.speed !== 'none') {
       done.push({ slow: 'taking it slow', normal: 'normal speed', fast: 'going fast', slower: 'a bit slower', faster: 'a bit faster' }[command.speed]);
     }

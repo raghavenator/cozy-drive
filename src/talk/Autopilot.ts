@@ -3,10 +3,12 @@ import { clamp, wrapAngle } from '../core/math';
 import type { DriveKeys } from '../vehicle/DriveInput';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Terrain } from '../world/Terrain';
-import type { Command, Destination } from './commands';
+import type { Command, Destination, Move } from './commands';
 import { nextViewpoint } from './viewpoints';
 
 type Mode = 'parked' | 'driving' | 'manual';
+/** `run` counts the run-up to a drift, `time` the turn or slide itself. */
+interface Manoeuvre { drift: boolean; side: number; time: number; run: number }
 
 /** Follows the trail to a target, pressing the same pedals and wheel a player would. */
 export class Autopilot {
@@ -14,9 +16,12 @@ export class Autopilot {
   destination: Destination = 'landmark';
   /** Speed to aim for on a straight, m/s. */
   cruise = c.normal;
+  /** Driving tail first. */
+  backwards = false;
   private targetZ = 0;
   private stuck = 0;
-  private reversing = 0;
+  private recovering = 0;
+  private moves: Manoeuvre[] = [];
 
   constructor(private readonly onArrive: (at: Destination) => void) {}
 
@@ -25,7 +30,9 @@ export class Autopilot {
     this.destination = 'landmark';
     this.targetZ = terrain.goal.z;
     this.cruise = c.normal;
-    this.stuck = this.reversing = 0;
+    this.backwards = false;
+    this.moves = [];
+    this.stuck = this.recovering = 0;
   }
 
   /** Set off for a place. False if the car is already there. */
@@ -42,6 +49,30 @@ export class Autopilot {
     return this.goTo(car.forward.z > 0 ? 'start' : 'landmark', car, terrain);
   }
 
+  /** Drive nose first or tail first, toward the end of the trail that lies that way. */
+  drive(backwards: boolean, car: VehiclePhysics, terrain: Terrain): void {
+    this.backwards = backwards;
+    const ahead = car.forward.z > 0 !== backwards;
+    // With no trail left that way, go to the other end instead.
+    if (!this.goTo(ahead ? 'landmark' : 'start', car, terrain)) this.goTo(ahead ? 'start' : 'landmark', car, terrain);
+  }
+
+  /** Turn or drift, then carry on along the trail. */
+  perform(move: Move, car: VehiclePhysics, terrain: Terrain): void {
+    // Too close to where it was going: head for the far end, so there is room.
+    if (this.distance(car, terrain) < c.moveRoom) this.goTo(car.position.z < terrain.goal.z / 2 ? 'landmark' : 'start', car, terrain);
+    const side = move === 'left' || move === 'driftLeft' ? -1 : 1;
+    this.moves = [];
+    if (move === 'left' || move === 'right') this.moves.push({ drift: false, side, time: 0, run: 0 });
+    else {
+      this.backwards = false;
+      const swings = move === 'drift' ? c.driftSwings : 1;
+      for (let i = 0; i < swings; i++) this.moves.push({ drift: true, side: i % 2 ? -side : side, time: 0, run: 0 });
+    }
+    this.mode = 'driving';
+    this.stuck = this.recovering = 0;
+  }
+
   /** Carry on to the last target. False if the car is already there. */
   resume(car: VehiclePhysics, terrain: Terrain): boolean {
     if (this.distance(car, terrain) < c.arrive * 2) return false;
@@ -51,7 +82,8 @@ export class Autopilot {
 
   private setOff(): void {
     this.mode = 'driving';
-    this.stuck = this.reversing = 0;
+    this.moves = [];
+    this.stuck = this.recovering = 0;
   }
 
   setSpeed(speed: Command['speed']): void {
@@ -61,14 +93,20 @@ export class Autopilot {
   }
 
   keys(car: VehiclePhysics, terrain: Terrain, dt: number): DriveKeys {
-    const speed = car.forwardSpeed;
     if (this.mode === 'manual') return { pedal: 0, steer: 0, handbrake: 0 };
-    if (this.mode === 'parked') return { pedal: speed > 1.5 ? -0.6 : 0, steer: 0, handbrake: Math.abs(speed) > 1.5 ? 0 : 1 };
+    if (this.mode === 'parked') {
+      const rolling = Math.abs(car.forwardSpeed) > 1.5;
+      return { pedal: rolling ? -0.6 * Math.sign(car.forwardSpeed) : 0, steer: 0, handbrake: rolling ? 0 : 1 };
+    }
 
+    // Tail first, the same driver works with the pedals and the wheel swapped over.
+    const way = this.backwards ? -1 : 1;
+    const speed = car.forwardSpeed * way;
     const distance = this.distance(car, terrain);
     const { x, z } = car.position;
     const toGo = this.targetZ - z;
-    if (distance < c.arrive || (Math.abs(toGo) < 3 && distance < 12)) {
+    const move = this.moves[0];
+    if (!move && (distance < c.arrive || (Math.abs(toGo) < 3 && distance < 12))) {
       this.mode = 'parked';
       this.onArrive(this.destination);
       return { pedal: 0, steer: 0, handbrake: 0 };
@@ -78,28 +116,47 @@ export class Autopilot {
     const reach = c.lookAhead + Math.max(speed, 0) * c.lookAheadTime;
     const aimZ = z + clamp(toGo, -reach, reach);
     const aimX = terrain.route.xAt(aimZ) + (terrain.climb?.lineAt(aimZ) ?? 0);
-    const error = wrapAngle(Math.atan2(aimX - x, aimZ - z) - Math.atan2(car.forward.x, car.forward.z));
-    const steer = clamp(-error * 3, -1, 1);
+    const error = wrapAngle(Math.atan2(aimX - x, aimZ - z) - Math.atan2(car.forward.x * way, car.forward.z * way));
+    const steer = clamp(-error * 3, -1, 1) * way;
 
-    if (this.reversing > 0) {
-      this.reversing -= dt;
-      // Backwards, the wheel has to go the other way to swing the nose round.
-      return { pedal: -1, steer: -steer, handbrake: 0 };
+    if (this.recovering > 0) {
+      this.recovering -= dt;
+      // Going the other way, the wheel has to turn the other way to swing the car round.
+      return { pedal: -way, steer: -steer, handbrake: 0 };
     }
 
     // Ease off for bends, for turning round and for the last few metres.
-    const top = Math.min(this.cruise, terrain.climb ? c.climbLimit : Infinity);
+    const top = Math.min(this.cruise, terrain.climb ? c.climbLimit : Infinity, this.backwards ? c.reverseLimit : Infinity);
     const bend = Math.max(top * (1 - 1.1 * Math.min(Math.abs(error), 0.5)), 4);
-    const want = Math.min(Math.abs(error) > 1.2 ? 5 : bend, Math.sqrt(5 * distance));
+    let want = Math.min(Math.abs(error) > 1.2 ? 5 : bend, Math.sqrt(5 * distance));
 
     this.stuck = Math.abs(speed) < 0.7 ? this.stuck + dt : 0;
     if (this.stuck > c.stuckAfter) {
       this.stuck = 0;
-      this.reversing = c.reverseFor;
+      this.recovering = c.reverseFor;
     }
+
+    if (move) {
+      if (this.step(move, speed, error, dt)) this.moves.shift();
+      else if (!move.drift) return { pedal: this.pedalFor(c.turnSpeed, speed) * way, steer: move.side * c.turnWheel, handbrake: 0 };
+      else if (move.time > 0) return { pedal: 1, steer: move.side, handbrake: 1 };
+      else if (Math.abs(error) < 0.8) want = c.driftSpeed + 1.5;
+    }
+    return { pedal: this.pedalFor(want, speed) * way, steer, handbrake: 0 };
+  }
+
+  /** Move a turn or drift along. True once it is over. */
+  private step(move: Manoeuvre, speed: number, error: number, dt: number): boolean {
+    if (!move.drift) return (move.time += dt) > c.turnFor;
+    // A drift needs speed and a straight car first. Start anyway if that takes too long.
+    move.run += dt;
+    if (move.time > 0 || (speed > c.driftSpeed && Math.abs(error) < 0.3) || move.run > 7) move.time += dt;
+    return move.time > c.driftFor;
+  }
+
+  private pedalFor(want: number, speed: number): number {
     const short = want - speed;
-    const pedal = short > 0 ? Math.min(short * 0.6, 1) : short < -1.5 && speed > 2 ? Math.max(short * 0.15, -0.6) : 0;
-    return { pedal, steer, handbrake: 0 };
+    return short > 0 ? Math.min(short * 0.6, 1) : short < -1.5 && speed > 2 ? Math.max(short * 0.15, -0.6) : 0;
   }
 
   private distance(car: VehiclePhysics, terrain: Terrain): number {

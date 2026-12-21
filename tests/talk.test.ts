@@ -21,6 +21,9 @@ describe('word matching', () => {
     ['make it night', { time: 'night' }],
     ['go back to the start', { drive: 'go', destination: 'start' }],
     ['change camera', { camera: 'next' }],
+    ['reverse to the lighthouse', { direction: 'reverse', destination: 'landmark' }],
+    ['drift to the left', { move: 'driftLeft' }],
+    ['turn right', { move: 'right' }],
   ])('%s', async (text, expected) => {
     expect(await wordMatcher.read(text)).toEqual({ ...NOTHING, ...expected });
   });
@@ -52,6 +55,91 @@ describe.each(environments.map((env) => [env.id, env] as const))('autopilot in %
       expect(reached.at(-1), `at z ${car.position.z.toFixed(0)}`).toBe(destination);
     }
     expect(viewpoints(terrain).length).toBeGreaterThan(2);
+  });
+
+  it.each(vehicles.map((v) => [v.id, v] as const))('%s reverses, turns and drifts', (_, config) => {
+    const car = new VehiclePhysics(config, terrain.ground);
+    const input = new DriveInput();
+    const pilot = new Autopilot(() => {});
+    const heading = () => Math.atan2(car.forward.x, car.forward.z);
+    let slide = 0;
+    const drive = (seconds: number, until = () => false) => {
+      for (let t = 0; t < seconds && !until(); t += DT) {
+        input.update(pilot.keys(car, terrain, DT), car.forwardSpeed, DT);
+        car.step(DT, input);
+        for (const b of terrain.climb?.boulders ?? []) car.pushFrom(b.x, b.z, b.radius);
+        const edge = terrain.edgeSolid(car.position.x, car.position.z);
+        if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+        if (car.forwardSpeed > 4) slide = Math.max(slide, Math.abs(Math.atan2(car.velocity.dot(car.left), car.forwardSpeed)));
+      }
+    };
+    pilot.reset(terrain);
+    const from = 130;
+    car.placeAt(terrain.route.xAt(from), from, 0);
+
+    pilot.drive(true, car, terrain);
+    drive(5);
+    expect(car.forwardSpeed).toBeLessThan(-2);
+    expect(car.position.z).toBeLessThan(from);
+    drive(90, () => pilot.mode === 'parked');
+    expect(car.position.z).toBeLessThan(8);
+
+    pilot.goTo('landmark', car, terrain);
+    pilot.backwards = false;
+    drive(9);
+    const before = heading();
+    pilot.perform('left', car, terrain);
+    drive(1.6);
+    // Left is +x, so the heading grows.
+    expect(heading() - before).toBeGreaterThan(0.4);
+
+    drive(6);
+    slide = 0;
+    pilot.perform('drift', car, terrain);
+    drive(26);
+    expect(slide).toBeGreaterThan(0.3);
+    expect(car.up.y).toBeGreaterThan(0.5);
+    const z = car.position.z;
+    drive(8);
+    expect(car.position.z).toBeGreaterThan(z + 20);
+    expect(terrain.trailDistance(car.position.x, car.position.z)).toBeLessThan(12);
+  });
+
+  it('drives all the way to the landmark in reverse', () => {
+    const car = new VehiclePhysics(vehicles[1], terrain.ground);
+    const input = new DriveInput();
+    const reached: Destination[] = [];
+    const pilot = new Autopilot((at) => reached.push(at));
+    pilot.reset(terrain);
+    car.placeAt(terrain.route.xAt(0), 0, 0);
+    pilot.goTo('landmark', car, terrain);
+    pilot.backwards = true;
+    pilot.setSpeed('fast');
+    for (let t = 0; t < 600 && !reached.length; t += DT) {
+      input.update(pilot.keys(car, terrain, DT), car.forwardSpeed, DT);
+      car.step(DT, input);
+      for (const b of terrain.climb?.boulders ?? []) car.pushFrom(b.x, b.z, b.radius);
+      const edge = terrain.edgeSolid(car.position.x, car.position.z);
+      if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+    }
+    expect(reached, `at z ${car.position.z.toFixed(0)}`).toEqual(['landmark']);
+  }, 20000);
+
+  it('drifts even when asked while parked at its target', () => {
+    const car = new VehiclePhysics(vehicles[0], terrain.ground);
+    const input = new DriveInput();
+    const pilot = new Autopilot(() => {});
+    pilot.reset(terrain);
+    car.placeAt(0, 0, 0);
+    expect(pilot.goTo('start', car, terrain)).toBe(false);
+    pilot.perform('drift', car, terrain);
+    let slide = 0;
+    for (let t = 0; t < 14; t += DT) {
+      input.update(pilot.keys(car, terrain, DT), car.forwardSpeed, DT);
+      car.step(DT, input);
+      if (car.forwardSpeed > 4) slide = Math.max(slide, Math.abs(Math.atan2(car.velocity.dot(car.left), car.forwardSpeed)));
+    }
+    expect(slide).toBeGreaterThan(0.3);
   });
 
   it('stops when told to', () => {

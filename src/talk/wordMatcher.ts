@@ -21,6 +21,17 @@ const RULES: Rules = {
     ['fast', /\b(fast|quick|quickly|full speed)\b/],
     ['normal', /\bnormal\b/],
   ],
+  direction: [
+    ['forward', /\b(forwards?|stop reversing)\b/],
+    ['reverse', /\b(reverse|reversing|backwards?)\b/],
+  ],
+  move: [
+    ['driftLeft', /\bdrift(ing)? (to the )?left\b/],
+    ['driftRight', /\bdrift(ing)? (to the )?right\b/],
+    ['drift', /\b(drift|drifts|drifting)\b/],
+    ['left', /\bleft\b/],
+    ['right', /\bright\b/],
+  ],
   headlights: [
     ['off', /\blights? off\b|\boff the (head)?lights?\b|\bheadlights? off\b/],
     ['on', /\b(lights?|headlights?)\b/],
