@@ -10,7 +10,8 @@
 # - slower/faster mean compared to now. slow/normal/fast mean a steady pace.
 # - Complaints count when the wish is obvious: "it's too dark" means lights on.
 # - "Reverse" is about which way the car faces. "Turn around" and "reverse direction" mean head back.
-# - Gears stand for speeds: first is slow, top is fast. "Cinematic" means the next camera.
+# - Gears stand for speeds: first and second are slow, third is normal, fourth and up are fast. "Cinematic" means the next camera.
+# - "Get in front" means overtake. "Stay in front" means block. "Speed up" on its own is only a speed.
 # - Things the car cannot do ("flash your lights", "open the window") are not commands.
 
 [drive=go]
@@ -1336,3 +1337,221 @@ make the lights dance
 go somewhere new
 take me to another world
 pick a random place
+
+[tactic=boost]
+boost
+use your boost
+use the boost
+hit the boost
+boost now
+fire the boost
+turbo
+turbo boost
+hit the turbo
+use the turbo
+nitro
+hit the nitro
+use your nitro
+nitrous
+give me a boost
+give it a boost
+activate boost
+engage the turbo
+boost it
+press the boost button
+spend a boost
+burst of speed
+quick burst of speed
+do a quick sprint
+sprint
+rocket boost
+launch the nitro
+time for a boost
+light the rockets
+use a boost on this straight
+~I want to use my boost
+~now would be a good time for the turbo
+save nothing, boost
+boost past the trees
+super speed
+kick in the turbo
+get a speed boost
+power up
+
+[tactic=overtake]
+overtake
+overtake them
+overtake him
+overtake the other car
+overtake that car
+pass them
+pass him
+pass the other car
+pass that car
+get past them
+get past him
+get past the other car
+go past them
+go around them
+go round him
+drive around the car in front
+get in front
+get in front of them
+get ahead of them
+get ahead of the other car
+take the lead
+steal the lead
+get back in front
+win back first place
+move into first place
+get into first
+catch up and pass them
+leave them behind
+don't let them stay in front
+beat them to the front
+slip past them
+squeeze past
+pull out and pass
+swing out and get by them
+~I want to be in front
+~I need to be first
+~they're in front, do something about it
+~we're losing, get past
+make a pass
+go for the overtake
+pip is ahead, get past him
+get by juniper
+pass biscuit
+overtake pip
+get around juniper
+
+[tactic=block]
+block
+block them
+block him
+block the other car
+block that car
+block the road
+block the way
+block the trail
+defend
+defend your position
+defend the lead
+hold your position
+hold the lead
+hold them off
+hold them back
+keep them behind you
+keep him behind
+keep the other car behind you
+don't let them pass
+don't let him pass
+don't let them by
+don't let them overtake
+don't let them get past
+stop them from passing
+stop them overtaking
+stop him getting past
+get in their way
+get in his way
+stay in front of them
+stay in front
+stay ahead of them
+protect the lead
+protect first place
+cut them off
+cut him off
+shut the door on them
+close the gap so they can't pass
+~they're trying to get past, stop them
+~he wants to pass, don't allow it
+guard the inside
+no way past
+block pip
+don't let juniper past
+keep biscuit behind you
+
+[speed=slow]
+first gear please
+pop it in second gear
+stay in second
+change down to first gear
+
+[speed=normal]
+third gear
+put it in third
+shift to third gear
+use a middle gear
+
+[speed=fast]
+fourth gear
+put it in fourth
+shift up to fifth
+stick it in sixth gear
+change up to top gear
+sixth gear please
+fifth please
+use fourth gear
+
+[direction=reverse]
+reverse gear
+put it into reverse gear
+shift into reverse gear
+use the reverse gear
+
+[speed=slower]
+change down a gear
+drop a gear
+shift down
+
+[speed=faster]
+change up a gear
+go up a gear
+shift up
+
+[mixed]
+race past them quickly => tactic=overtake speed=faster
+speed up and pass them => tactic=overtake speed=faster
+go faster and get in front => tactic=overtake speed=faster
+go fast and block them => tactic=block speed=fast
+slow down and block him => tactic=block speed=slower
+floor it and overtake => tactic=overtake speed=fast
+use your boost and turn the lights on => tactic=boost headlights=on
+go to the lighthouse and boost => destination=landmark tactic=boost
+boost to the finish => destination=landmark tactic=boost
+beat them to the finish => destination=landmark tactic=overtake
+don't overtake, just block => tactic=block
+don't block, overtake => tactic=overtake
+don't boost, slow down => speed=slower
+slow down, the bend is coming => speed=slower
+slow down then boost => speed=slower tactic=boost
+drift past them => move=drift tactic=overtake
+
+[none]
+who is winning
+are we winning
+who's in front
+am I first
+what place are we in
+how many boosts do I have
+do you have a turbo
+is boosting cheating
+that was a great overtake
+nice block
+what a race
+good race
+I passed my driving test
+I play with building blocks
+they blocked me on instagram
+that overtake was close
+that boosted my mood
+drive somewhere different
+take me to a different place
+find a brand new place
+go to another map
+invent a new destination
+visit an unknown place
+bump into them
+crash into the other car
+ram them
+throw a banana at them

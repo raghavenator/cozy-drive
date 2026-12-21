@@ -14,7 +14,7 @@ import type { Ground } from '../world/Ground';
 import { Race, raceCar, type Racer } from './Race';
 import { RaceStrip } from './RaceStrip';
 
-export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nextCamera'> {
+export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nextCamera' | 'tactic'> {
   scene: Scene;
   ground: Ground;
   /** The player's own car, which races first. */
@@ -22,7 +22,7 @@ export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nex
   model(): VehicleModel;
 }
 
-const HINTS = ['Go fast', 'Slow down for the bend'];
+const HINTS = ['Go fast', 'Overtake them'];
 
 /** "AI race mode": two cars, two message boxes and one model that reads for both. */
 export class RaceMode {
@@ -43,7 +43,7 @@ export class RaceMode {
     this.rival = vehicles[1];
     this.rivalCar = new VehiclePhysics(this.rival, hooks.ground);
     this.rivalModel = new Model(this.rival);
-    this.race = new Race([hooks.car, this.rivalCar], (racer) => this.say(racer, 'Whoa, too fast! I slid wide.'));
+    this.race = new Race([hooks.car, this.rivalCar]);
     this.strip = new RaceStrip(parent);
     this.row.className = 'race-boxes';
     parent.append(this.row);
@@ -80,10 +80,10 @@ export class RaceMode {
     this.race.start(terrain, z);
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
-    this.strip.start(this.race, terrain.goal.z);
+    this.strip.start(this.race);
     // Each car's box and dot wear its paint.
     this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
-    for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. Fast or careful?`);
+    for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. Ready when you are.`);
   }
 
   /** Take the second car away again. */
@@ -108,18 +108,15 @@ export class RaceMode {
       this.tracks.update(this.rivalCar, time);
     }
     this.spray.update(this.rivalCar, moving ? dt : 0, pixelHeight, light);
-    const { terrain } = this.hooks.world();
-    this.strip.update(this.race, terrain.goal.z);
+    this.strip.update(this.race, this.hooks.world().terrain.goal.z);
     const { leader, clock } = this.race;
     this.race.racers.forEach((racer, i) => {
-      const { car, pilot, time: done } = racer;
+      const { car, time: done } = racer;
       const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : racer === leader ? '1st' : '2nd';
       const speed = `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
-      const text = [car.config.name, place, done === null ? speed : ''].filter(Boolean).join(' · ');
-      const danger = done === null && clock > 0 && pilot.danger(car, terrain) !== null;
-      const line = danger ? `${text} · Bend ahead, slow down!` : text;
-      if (this.heads[i].textContent !== line) this.heads[i].textContent = line;
-      this.boxes[i].setAlert(danger || pilot.sliding > 0);
+      const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
+      const text = [car.config.name, place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
+      if (this.heads[i].textContent !== text) this.heads[i].textContent = text;
     });
   }
 
@@ -170,7 +167,7 @@ export class RaceMode {
     if (round !== this.round) return;
     const racer = this.race.racers[i];
     if (!command) {
-      this.say(racer, 'Sorry, I didn\'t get that. Try "go fast" or "slow down".');
+      this.say(racer, 'Sorry, I didn\'t get that. Try "go fast", "boost" or "overtake them".');
       return;
     }
     if (racer.time !== null) {
@@ -180,6 +177,7 @@ export class RaceMode {
     const model = i ? this.rivalModel : this.hooks.model();
     const reply = obey(command, racer.pilot, {
       ...this.hooks, car: racer.car, setHeadlights: (on) => model.setHeadlights(on), nextCamera: () => false,
+      tactic: (tactic) => this.race.use(tactic, racer, this.hooks.world().terrain),
     });
     this.say(racer, reply, `Understood: ${summarise(command)}`);
   }

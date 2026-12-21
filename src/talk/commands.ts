@@ -11,6 +11,8 @@ export const SLOTS = {
   direction: ['none', 'forward', 'reverse'],
   /** Something to do on the way. Plain 'drift' swings both ways. */
   move: ['none', 'left', 'right', 'drift', 'driftLeft', 'driftRight'],
+  /** Racing moves. Only AI race mode has somebody to use them on. */
+  tactic: ['none', 'boost', 'overtake', 'block'],
   headlights: ['none', 'on', 'off'],
   time: ['none', 'morning', 'midday', 'sunset', 'night'],
   rain: ['none', 'on', 'off'],
@@ -20,10 +22,11 @@ export const SLOTS = {
 export type Slot = keyof typeof SLOTS;
 export type Command = { [S in Slot]: (typeof SLOTS)[S][number] };
 export type Move = Exclude<Command['move'], 'none'>;
+export type Tactic = Exclude<Command['tactic'], 'none'>;
 export type Destination = Exclude<Command['destination'], 'none'>;
 
 export const NOTHING: Readonly<Command> = {
-  drive: 'none', destination: 'none', speed: 'none', direction: 'none', move: 'none', headlights: 'none', time: 'none', rain: 'none', camera: 'none',
+  drive: 'none', destination: 'none', speed: 'none', direction: 'none', move: 'none', tactic: 'none', headlights: 'none', time: 'none', rain: 'none', camera: 'none',
 };
 
 /** Turns a sentence into a command, or null if it does not sound like one. */

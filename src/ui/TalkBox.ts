@@ -68,11 +68,6 @@ export class TalkBox {
     this.input.placeholder = text;
   }
 
-  /** Makes the box stand out while the car needs help. */
-  setAlert(on: boolean): void {
-    this.root.classList.toggle('alert', on);
-  }
-
   get focused(): boolean {
     return document.activeElement === this.input;
   }

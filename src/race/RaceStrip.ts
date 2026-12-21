@@ -1,6 +1,6 @@
 import type { Race } from './Race';
 
-/** The whole trail as a strip along the top: both cars, the bends to slow down for, and the finish. */
+/** The whole trail as a strip along the top: both cars, from start to finish. */
 export class RaceStrip {
   private readonly root = document.createElement('div');
   private readonly dots: HTMLElement[];
@@ -9,7 +9,7 @@ export class RaceStrip {
 
   constructor(parent: HTMLElement) {
     this.root.className = 'race-strip';
-    this.root.innerHTML = '<div><i></i><i></i></div><small>Slow down for the marked bends</small>';
+    this.root.innerHTML = '<div><i></i><i></i></div><small>Try: go fast, boost, overtake, block</small>';
     this.dots = [...this.root.querySelectorAll('i')];
     this.big = document.createElement('div');
     this.big.className = 'race-count';
@@ -17,17 +17,9 @@ export class RaceStrip {
     parent.append(this.root, this.big);
   }
 
-  /** Mark the bends of a new trail. */
-  start(race: Race, length: number): void {
+  /** Give the dots their cars' paint. */
+  start(race: Race): void {
     this.dots.forEach((dot, i) => dot.style.setProperty('--car', race.racers[i].car.config.colors.body));
-    const line = this.root.firstElementChild!;
-    line.querySelectorAll('span').forEach((mark) => mark.remove());
-    for (const bend of race.bends) {
-      const mark = document.createElement('span');
-      mark.style.left = `${(bend.from / length) * 100}%`;
-      mark.style.width = `${((bend.to - bend.from) / length) * 100}%`;
-      line.prepend(mark);
-    }
   }
 
   setVisible(visible: boolean): void {

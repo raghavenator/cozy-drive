@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
-import { Race, raceCar, type Racer } from '../src/race/Race';
+import { Race, raceCar } from '../src/race/Race';
 import { vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
 import { Terrain } from '../src/world/Terrain';
@@ -11,42 +11,80 @@ const DT = 1 / 120;
 describe.each(environments.map((env) => [env.id, env] as const))('race in %s', (_, env) => {
   const terrain = new Terrain(env, env.trail.seed);
 
-  /** Runs a race where a careful driver slows for bends and a wild one never does. */
-  function run(careful: number, wild: number) {
-    const slides = new Map<Racer, number>();
-    const cars = [careful, wild].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
-    const race = new Race([cars[0], cars[1]], (racer) => slides.set(racer, (slides.get(racer) ?? 0) + 1));
+  it.each([[0, 1], [1, 2], [2, 0]])('cars %i and %i both finish flat out, close together', (a, b) => {
+    const cars = [a, b].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
+    const race = new Race([cars[0], cars[1]]);
     race.start(terrain);
-    for (const { pilot } of race.racers) pilot.setSpeed('fast');
-    const [first] = race.racers;
-    let slowed = false;
+    for (const { pilot } of race.racers) {
+      pilot.setSpeed('fast');
+      pilot.setSpeed('faster');
+    }
     while (race.finished.length < 2 && race.clock < 300) {
       race.step(DT, terrain, (car) => {
-        for (const b of terrain.climb?.boulders ?? []) car.pushFrom(b.x, b.z, b.radius);
+        for (const rock of terrain.climb?.boulders ?? []) car.pushFrom(rock.x, rock.z, rock.radius);
         const edge = terrain.edgeSolid(car.position.x, car.position.z);
         if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
       });
-      const { z } = first.car.position;
-      const away = first.pilot.danger(first.car, terrain);
-      if (!slowed && away !== null && away < 3) {
-        first.pilot.setSpeed('slower');
-        slowed = true;
-      } else if (slowed && !race.bends.some((b) => z > b.from - 70 && z < b.to)) {
-        first.pilot.setSpeed('fast');
-        slowed = false;
-      }
     }
-    return { race, slides: race.racers.map((r) => slides.get(r) ?? 0) };
+    const [first, second] = race.finished;
+    expect(race.finished.length).toBe(2);
+    // Boulders can hold one car up on the climb.
+    expect(second.time! - first.time!).toBeLessThan(terrain.climb ? 40 : 4);
+  });
+});
+
+describe.each(environments.map((env) => [env.id, env] as const))('racing moves in %s', (_, env) => {
+  const terrain = new Terrain(env, env.trail.seed);
+
+  /** Both cars rolling at the same pace, the second one `gap` metres behind. */
+  function setUp(gap: number) {
+    const cars = [0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
+    const race = new Race([cars[0], cars[1]]);
+    race.start(terrain);
+    race.clock = 0;
+    race.racers.forEach(({ car }, i) => {
+      const z = 45 - i * gap;
+      car.placeAt(terrain.route.xAt(z) + (i ? -1.7 : 1.7), z, Math.atan2(terrain.route.xAt(z + 4) - terrain.route.xAt(z), 4));
+    });
+    const run = (seconds: number, until = () => false) => {
+      let t = 0;
+      for (; t < seconds && !until(); t += DT) race.step(DT, terrain, (car) => {
+        const edge = terrain.edgeSolid(car.position.x, car.position.z);
+        if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+      });
+      return t;
+    };
+    const lead = () => cars[0].position.z - cars[1].position.z;
+    return { race, front: race.racers[0], back: race.racers[1], run, lead };
   }
 
-  it.each([[0, 1], [1, 2], [2, 0]])('car %i slows for bends and car %i does not', (careful, wild) => {
-    const { race, slides } = run(careful, wild);
-    expect(race.bends.length).toBeGreaterThanOrEqual(4);
-    expect(race.finished.length).toBe(2);
-    expect(slides[0]).toBe(0);
-    expect(slides[1]).toBeGreaterThan(1);
-    // Boulder jams can decide the climb, but everywhere else good driving wins.
-    if (!terrain.climb) expect(race.finished[0]).toBe(race.racers[0]);
+  it('boosts twice, and no more', () => {
+    const { race, back, run, lead } = setUp(20);
+    run(3);
+    const before = lead();
+    expect(race.use('boost', back, terrain)).toContain('1 left');
+    run(4);
+    expect(before - lead()).toBeGreaterThan(5);
+    expect(back.car.up.y).toBeGreaterThan(0.8);
+    race.use('boost', back, terrain);
+    expect(race.use('boost', back, terrain)).toContain('no boosts');
+  });
+
+  it('overtakes a car at the same pace, but a block holds it up', () => {
+    const free = setUp(15);
+    free.run(1);
+    expect(free.race.use('overtake', free.front, terrain)).toContain('already in front');
+    expect(free.race.use('block', free.back, terrain)).toContain('from in front');
+    free.race.use('overtake', free.back, terrain);
+    const time = free.run(14, () => free.lead() < -2);
+    expect(time).toBeLessThan(13);
+
+    const held = setUp(15);
+    held.run(1);
+    held.race.use('block', held.front, terrain);
+    held.race.use('overtake', held.back, terrain);
+    held.run(7);
+    expect(held.lead()).toBeGreaterThan(1);
   });
 });
 

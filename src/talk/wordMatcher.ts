@@ -32,6 +32,11 @@ const RULES: Rules = {
     ['left', /\bleft\b/],
     ['right', /\bright\b/],
   ],
+  tactic: [
+    ['boost', /\b(boost|turbo|nitro)\b/],
+    ['block', /\b(block|defend|stay in front|stay ahead|hold (them|him) off)\b/],
+    ['overtake', /\b(overtake|pass|get past|in front|take the lead)\b/],
+  ],
   headlights: [
     ['off', /\blights? off\b|\boff the (head)?lights?\b|\bheadlights? off\b/],
     ['on', /\b(lights?|headlights?)\b/],

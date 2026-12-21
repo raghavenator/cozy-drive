@@ -1,7 +1,7 @@
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { World } from '../world/World';
 import type { Autopilot } from './Autopilot';
-import type { Command, Destination } from './commands';
+import type { Command, Destination, Tactic } from './commands';
 
 /** Hour of day for each time the car can be asked for. */
 const HOURS = { morning: 7.5, midday: 12, sunset: 17.8, night: 22 };
@@ -14,6 +14,8 @@ export interface CarHooks {
   setHour(hour: number): void;
   /** False if it never rains here. */
   setRain(on: boolean): boolean;
+  /** Tries a racing move and says how it went. */
+  tactic(tactic: Tactic): string;
   /** False if the camera cannot change now. */
   nextCamera(): boolean;
 }
@@ -53,6 +55,7 @@ export function obey(command: Command, pilot: Autopilot, hooks: CarHooks): strin
   if (command.speed !== 'none') {
     done.push({ slow: 'taking it slow', normal: 'normal speed', fast: 'going fast', slower: 'a bit slower', faster: 'a bit faster' }[command.speed]);
   }
+  if (command.tactic !== 'none') done.push(hooks.tactic(command.tactic));
   if (command.headlights !== 'none') {
     hooks.setHeadlights(command.headlights === 'on');
     done.push(`lights ${command.headlights}`);

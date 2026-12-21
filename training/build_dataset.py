@@ -18,6 +18,7 @@ SLOTS = {  # Must match src/talk/commands.ts
     "speed": ["none", "slow", "normal", "fast", "slower", "faster"],
     "direction": ["none", "forward", "reverse"],
     "move": ["none", "left", "right", "drift", "driftLeft", "driftRight"],
+    "tactic": ["none", "boost", "overtake", "block"],
     "headlights": ["none", "on", "off"],
     "time": ["none", "morning", "midday", "sunset", "night"],
     "rain": ["none", "on", "off"],
@@ -27,7 +28,7 @@ VALIDATION_SHARE = 0.18
 # Extra versions of each sentence.
 VARIATIONS = 2
 # Sentences with two or three commands, for training.
-COMBINATIONS = 1200
+COMBINATIONS = 1400
 SEED = 7
 
 # Ways to dress up an order, any sentence, and an order with small talk in front.
@@ -38,11 +39,11 @@ ANY = ["hey car, {}", "ok {}", "okay, {}", "um {}", "{} mate", "hey pip, {}", "h
 CHAT = ["what a lovely day, {}", "this is fun, {}", "sorry, {}", "haha {}", "i changed my mind, {}", "good job, now {}",
         "thanks, now {}", "wow, {}", "hmm, {}", "nice view, now {}", "i'm bored, {}"]
 # "Can you" only fits in front of these.
-VERBS = set("""accelerate activate add back be begin bring brighten burn cancel carry change clear climb come complete continue
-crank crawl cruise cut cycle deactivate drift decelerate decrease dial disable do double drive drop ease enable end fast find finish flick
-flip floor follow get give go gun halt have head hit hurry hang illuminate increase jump keep kill let lift light look lose lower make
-move navigate open park pause pick pull punch push put quit race raise reduce reset resume retrace return reverse roll send set shine show
-shut skid skip slide slow speed spin start stay steer step stop swerve swing switch take toggle try turn use veer visit wait wake""".split())
+VERBS = set("""accelerate activate add back be beat begin block boost bring brighten burn cancel carry change clear climb come complete continue
+crank crawl cruise cut cycle deactivate drift decelerate decrease defend dial disable do double drive drop ease enable end engage fast find finish flick
+flip floor follow get give go gun halt have head hit hurry hang hold illuminate increase jump keep kill let lift light look lose lower make
+move navigate open overtake park pass pause pick protect pull punch push put quit race raise reduce reset resume retrace return reverse roll send set shine show
+shut skid skip slide slow speed spend spin sprint squeeze start stay steer step stop swerve swing switch take toggle try turn use veer visit wait wake""".split())
 JOIN = ["{} and {}", "{} and {}", "{}, {}", "{} then {}", "{} and then {}", "{} and also {}", "{}, and {}", "{}. {}"]
 
 
@@ -120,6 +121,8 @@ def clash(a, b):
     if "drive" in both and ("destination" in both or "direction" in both):
         return True
     if both.get("drive") == "stop" and ("speed" in both or "move" in both):
+        return True
+    if "tactic" in both and ("move" in both or "direction" in both or "drive" in both):
         return True
     return "direction" in both and "move" in both
 

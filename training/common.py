@@ -62,8 +62,8 @@ def choose(scores):
 
 
 def forgive(answers):
-    """"Go" says nothing extra once a place, speed, direction or move is given, so both answers count."""
-    drive, *others = (list(SLOTS).index(slot) for slot in ("drive", "destination", "speed", "direction", "move"))
+    """"Go" says nothing extra once a place, speed, direction, move or tactic is given, so both answers count."""
+    drive, *others = (list(SLOTS).index(slot) for slot in ("drive", "destination", "speed", "direction", "move", "tactic"))
     out = answers.clone()
     extra = (out[:, drive] == SLOTS["drive"].index("go")) & (out[:, others] > 0).any(1)
     out[extra, drive] = 0

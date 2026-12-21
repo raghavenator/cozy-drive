@@ -24,6 +24,8 @@ describe('word matching', () => {
     ['reverse to the lighthouse', { direction: 'reverse', destination: 'landmark' }],
     ['drift to the left', { move: 'driftLeft' }],
     ['turn right', { move: 'right' }],
+    ['use your boost', { tactic: 'boost' }],
+    ['overtake them', { tactic: 'overtake' }],
   ])('%s', async (text, expected) => {
     expect(await wordMatcher.read(text)).toEqual({ ...NOTHING, ...expected });
   });

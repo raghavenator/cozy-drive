@@ -127,6 +127,7 @@ export class Game {
     this.talk = new TalkMode(ui, brain, {
       ...shared,
       setHeadlights: (on) => this.setHeadlights(on),
+      tactic: () => "but there's nobody to race here, so try AI race mode",
       nextCamera: () => {
         this.rig.cycle();
         return true;

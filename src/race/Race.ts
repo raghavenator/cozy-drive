@@ -1,11 +1,17 @@
 import { raceConfig as c } from '../config/race';
+import { clamp } from '../core/math';
 import { Autopilot } from '../talk/Autopilot';
+import type { Tactic } from '../talk/commands';
 import { DriveInput, type DriveKeys } from '../vehicle/DriveInput';
 import type { VehicleConfig } from '../vehicle/types';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Terrain } from '../world/Terrain';
-import { type Bend, findBends } from './bends';
 import { bump } from './bump';
+
+/** Metres to the left of the trail's middle. */
+function side(car: VehiclePhysics, terrain: Terrain): number {
+  return car.position.x - terrain.route.xAt(car.position.z);
+}
 
 const WAITING: DriveKeys = { pedal: 0, steer: 0, handbrake: 1 };
 
@@ -15,6 +21,14 @@ export interface Racer {
   readonly pilot: Autopilot;
   /** Seconds it took, once finished. */
   time: number | null;
+  boosts: number;
+  /** Seconds left of each racing move. */
+  boosting: number;
+  passing: number;
+  blocking: number;
+  /** The lane it goes back to, and the one it is moving to. */
+  home: number;
+  lane: number;
 }
 
 /** The same car with the shared race engine and tyres. */
@@ -22,18 +36,20 @@ export function raceCar(config: VehicleConfig): VehicleConfig {
   return { ...config, engine: { ...config.engine, ...c.engine }, tyres: { ...config.tyres, allTerrain: c.allTerrain } };
 }
 
-/** Two cars on one trail: countdown, bends, bumping and who won. No drawing here. */
+/** Two cars on one trail: countdown, racing moves, bumping and who won. No drawing here. */
 export class Race {
   readonly racers: readonly [Racer, Racer];
   /** Seconds since the start, negative while counting down. */
   clock = -c.countdown;
-  bends: Bend[] = [];
   /** Finished, in order. */
   readonly finished: Racer[] = [];
 
-  constructor(cars: [VehiclePhysics, VehiclePhysics], onSlide: (racer: Racer) => void = () => {}) {
+  constructor(cars: [VehiclePhysics, VehiclePhysics]) {
     const enter = (car: VehiclePhysics): Racer => {
-      const racer: Racer = { car, input: new DriveInput(), time: null, pilot: new Autopilot(() => {}, () => onSlide(racer)) };
+      const racer: Racer = {
+        car, input: new DriveInput(), time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
+        pilot: new Autopilot(() => {}),
+      };
       return racer;
     };
     this.racers = [enter(cars[0]), enter(cars[1])];
@@ -42,7 +58,6 @@ export class Race {
   start(terrain: Terrain, z = 0): void {
     this.clock = -c.countdown;
     this.finished.length = 0;
-    this.bends = findBends(terrain);
     const { route } = terrain;
     const yaw = Math.atan2(route.xAt(z + 4) - route.xAt(z), 4);
     this.racers.forEach((racer, i) => {
@@ -50,8 +65,9 @@ export class Race {
       racer.time = null;
       input.clear();
       pilot.reset(terrain);
-      pilot.lane = i ? -c.lane : c.lane;
-      pilot.bends = this.bends;
+      racer.boosts = c.boosts;
+      racer.boosting = racer.passing = racer.blocking = 0;
+      racer.home = racer.lane = pilot.lane = i ? -c.lane : c.lane;
       car.placeAt(route.xAt(z) + Math.cos(yaw) * pilot.lane, z - Math.sin(yaw) * pilot.lane, yaw);
       // Ready to go at a normal speed unless told otherwise during the countdown.
       pilot.goTo('landmark', car, terrain);
@@ -63,7 +79,9 @@ export class Race {
     for (const racer of this.racers) {
       const { car, input, pilot } = racer;
       if (car.flippedTime > 1.5) car.resetUpright();
+      if (this.clock >= 0) this.manoeuvre(racer, terrain, dt);
       input.update(this.clock < 0 ? WAITING : pilot.keys(car, terrain, dt), car.forwardSpeed, dt);
+      if (racer.boosting > 0 && car.groundedWheels > 2) car.velocity.addScaledVector(car.forward, c.boostPush * dt);
       car.step(dt, input);
       collide(car);
     }
@@ -74,6 +92,53 @@ export class Race {
       racer.time = this.clock;
       this.finished.push(racer);
     }
+  }
+
+  /** Try a racing move. Returns what the car says about it. */
+  use(tactic: Tactic, racer: Racer, terrain: Terrain): string {
+    const ahead = this.lead(racer);
+    if (tactic === 'boost' && racer.boosts < 1) return 'but I have no boosts left';
+    if (tactic === 'overtake' && ahead > c.level) return "but I'm already in front";
+    if (tactic === 'overtake' && ahead < -c.passReach) return "but they're too far ahead to pass, so catch up first";
+    if (tactic === 'block' && ahead < -c.level) return 'but I can only block from in front';
+
+    const { car, pilot } = racer;
+    if (pilot.mode !== 'driving' || pilot.destination !== 'landmark' || pilot.backwards) {
+      pilot.backwards = false;
+      pilot.goTo('landmark', car, terrain);
+    }
+    if (tactic === 'boost') {
+      racer.boosts--;
+      racer.boosting = c.boostFor;
+      return `boosting, ${racer.boosts || 'none'} left`;
+    }
+    racer.passing = tactic === 'overtake' ? c.passFor : 0;
+    racer.blocking = tactic === 'block' ? c.blockFor : 0;
+    if (tactic === 'block') return 'blocking the way';
+    // Go for whichever side the other car leaves open.
+    const other = this.rivalOf(racer);
+    racer.lane = side(other.car, terrain) > 0 ? -c.lane : c.lane;
+    return 'going for the overtake';
+  }
+
+  rivalOf(racer: Racer): Racer {
+    return this.racers[0] === racer ? this.racers[1] : this.racers[0];
+  }
+
+  /** Metres in front of the other car, negative when behind. */
+  private lead(racer: Racer): number {
+    return racer.car.position.z - this.rivalOf(racer).car.position.z;
+  }
+
+  private manoeuvre(racer: Racer, terrain: Terrain, dt: number): void {
+    const { pilot } = racer;
+    racer.boosting = Math.max(racer.boosting - dt, 0);
+    racer.passing = this.lead(racer) > c.passClear ? 0 : Math.max(racer.passing - dt, 0);
+    racer.blocking = this.lead(racer) < -c.level ? 0 : Math.max(racer.blocking - dt, 0);
+    if (racer.blocking > 0) racer.lane = clamp(side(this.rivalOf(racer).car, terrain), -c.lane, c.lane);
+    else if (racer.passing <= 0) racer.lane = racer.home;
+    pilot.rush = (racer.boosting > 0 ? c.boostSpeed : 0) + (racer.passing > 0 ? c.passSpeed : 0);
+    pilot.lane += clamp(racer.lane - pilot.lane, -c.laneChange * dt, c.laneChange * dt);
   }
 
   /** The car further along the trail. */

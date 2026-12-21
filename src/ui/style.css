@@ -1063,12 +1063,6 @@ body:not(.touch) .touch-only {
   max-width: 440px;
   min-width: 0;
   margin: 0;
-  box-shadow: 0 0 0 3px transparent;
-  transition: opacity 0.4s ease, transform 0.4s ease, box-shadow 0.2s ease;
-}
-
-.race-boxes .talk.alert {
-  box-shadow: 0 0 0 3px #ff9d6b;
 }
 
 .race-boxes header {
@@ -1114,14 +1108,6 @@ body:not(.touch) .touch-only {
   margin-bottom: 8px;
   border-radius: 3px;
   background: rgba(255, 246, 230, 0.35);
-}
-
-.race-strip span {
-  position: absolute;
-  top: 0;
-  height: 6px;
-  border-radius: 3px;
-  background: #ff9d6b;
 }
 
 .race-strip i {
