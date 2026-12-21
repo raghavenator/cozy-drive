@@ -9,7 +9,9 @@
 # - "Go faster" and "drive slowly" fill only "speed".
 # - slower/faster mean compared to now. slow/normal/fast mean a steady pace.
 # - Complaints count when the wish is obvious: "it's too dark" means lights on.
-# - Things the car cannot do ("turn left", "open the window") are not commands.
+# - "Reverse" is about which way the car faces. "Turn around" and "reverse direction" mean head back.
+# - Gears stand for speeds: first is slow, top is fast. "Cinematic" means the next camera.
+# - Things the car cannot do ("flash your lights", "open the window") are not commands.
 
 [drive=go]
 go
@@ -52,7 +54,6 @@ vamos
 don't just sit there
 why have we stopped, keep going
 go ahead
-forward
 drive on
 begin the journey
 lets gooo
@@ -977,11 +978,6 @@ do you have fog lights
 what does the camera button do
 I forgot my camera
 I have a new camera
-turn left
-turn right
-go left
-take the next right
-steer to the right
 open the window
 close the windows
 open the door
@@ -1093,3 +1089,250 @@ this is relaxing
 so peaceful
 I like this song
 what a trip
+
+[direction=reverse]
+reverse
+back up
+reverse please
+drive backwards
+go backwards
+move backwards
+put it in reverse
+stick it in reverse
+shift into reverse
+switch to reverse
+reversing time
+back it up
+back up a bit
+keep reversing
+start reversing
+drive tail first
+drive with the back end first
+roll backwards
+let's go backwards
+let's drive backwards for a while
+~I want to go backwards
+~I'd like to see you reverse
+can we do this backwards
+drive the wrong way round
+moonwalk
+backwards please
+reverse the car
+back the car up
+engage reverse
+use reverse
+travel in reverse
+
+[direction=forward]
+drive forwards
+go forwards
+move forwards
+forward
+forwards please
+forwards again
+stop reversing
+stop going backwards
+stop driving backwards
+don't drive backwards
+don't reverse
+no more reversing
+put it back in forward
+switch back to forwards
+drive the normal way round
+face forwards and drive
+drive nose first
+~enough reversing
+~that's enough going backwards
+go forwards again
+back to driving forwards
+quit reversing
+out of reverse please
+
+[move=left]
+turn left
+go left
+left
+left please
+hang a left
+make a left
+make a left turn
+steer left
+steer to the left
+veer left
+bear left
+swing left
+swerve left
+move left
+head left
+left turn
+turn to the left
+go to the left
+take the next left
+pull to the left
+nudge left
+lean left
+~I think it's left here
+
+[move=right]
+turn right
+go right
+right turn please
+hang a right
+make a right
+make a right turn
+steer right
+steer to the right
+veer right
+bear right
+swing right
+swerve right
+move right
+head right
+right turn
+turn to the right
+go to the right
+take the next right
+pull to the right
+nudge right
+lean right
+~I think it's right here
+
+[move=drift]
+drift
+start drifting
+drift the car
+can we drift
+let's drift
+do a drift
+show me a drift
+drift for me
+go sideways
+get sideways
+slide the car
+slide around
+slide it
+powerslide
+do a powerslide
+kick the tail out
+swing the back out
+get the tail out
+tokyo drift
+drift like in the movies
+do a handbrake slide
+pull the handbrake and slide
+~I want to see some drifting
+~show off your drifting skills
+drift around a bit
+drift from side to side
+skid
+do a skid
+make some skid marks
+slide about like a rally car
+do something cool with the handbrake
+
+[move=driftLeft]
+drift to the left
+slide left
+slide to the left
+powerslide left
+powerslide to the left
+do a left drift
+do a drift to the left
+skid left
+skid to the left
+handbrake turn to the left
+left hand drift
+kick the tail out and go left
+do a leftward drift
+drift leftwards
+
+[move=driftRight]
+drift to the right
+slide right
+slide to the right
+powerslide right
+powerslide to the right
+do a right drift
+do a drift to the right
+skid right
+skid to the right
+handbrake turn to the right
+right hand drift
+kick the tail out and go right
+do a rightward drift
+drift rightwards
+
+[speed=slow]
+low gear
+use a low gear
+second gear please
+put it in first
+crawler gear
+
+[speed=fast]
+top gear
+highest gear
+shift to top gear
+put it in sixth
+use the highest gear
+
+[camera=next]
+film this like a movie
+make it look like a film
+give me a movie style camera
+dramatic camera angle
+more dramatic view of the car
+
+[mixed]
+reverse to the lighthouse => destination=landmark direction=reverse
+back up all the way to the windmill => destination=landmark direction=reverse
+drive backwards to the arch => destination=landmark direction=reverse
+get to the end of the trail backwards => destination=landmark direction=reverse
+reverse all the way home => destination=start direction=reverse
+back up to the cabin => destination=start direction=reverse
+go home backwards => destination=start direction=reverse
+return to the beginning driving backwards => destination=start direction=reverse
+find a view but drive backwards => destination=viewpoint direction=reverse
+reverse to a nice viewpoint => destination=viewpoint direction=reverse
+go backwards slowly => direction=reverse speed=slow
+back up gently => direction=reverse speed=slow
+reverse carefully => direction=reverse speed=slow
+go backwards as fast as you can => direction=reverse speed=fast
+floor it backwards => direction=reverse speed=fast
+reverse faster => direction=reverse speed=faster
+reverse a bit slower => direction=reverse speed=slower
+stop reversing and go to the lighthouse => destination=landmark direction=forward
+stop reversing and take me home => destination=start direction=forward
+drive forwards slowly => direction=forward speed=slow
+turn left and slow down => move=left speed=slower
+turn right then speed up => move=right speed=faster
+go left with the lights on => move=left headlights=on
+drift all the way to the lighthouse => destination=landmark move=drift
+drift your way to the finish => destination=landmark move=drift
+drift home => destination=start move=drift
+drift in the rain => move=drift rain=on
+drift at night => move=drift time=night
+speed up and drift left => move=driftLeft speed=faster
+go fast and slide to the right => move=driftRight speed=fast
+turn left, not right => move=left
+turn right, not left => move=right
+don't turn left, turn right => move=right
+
+[none]
+is reverse broken
+what gear are you in
+how many gears do you have
+I left my phone at home
+that's right
+you're right
+what's left to do
+all right
+I can drift off to sleep in here
+snow drifts are pretty
+have you ever drifted before
+blink your lights
+flash the headlights at them
+make the lights dance
+go somewhere new
+take me to another world
+pick a random place

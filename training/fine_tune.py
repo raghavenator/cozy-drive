@@ -12,7 +12,7 @@ import time
 
 import torch
 
-from common import HERE, SIZES, choose, describe, load, load_minilm, loss_of, mark
+from common import HERE, SIZES, choose, describe, load, load_minilm, load_real, loss_of, mark
 
 PASSES = 8
 BATCH = 32
@@ -100,6 +100,13 @@ def main():
     torch.save(model.state_dict(), HERE / "models" / f"{name}.pt")
     chosen = choose(scores)
     wrong = [f"{check_text[i]}  | want {describe(check_y[i])} | got {describe(chosen[i])}" for i in (~right).nonzero().flatten().tolist()]
+
+    real_text, real_y, seen = load_real()
+    real_chosen = choose(predict(model, tokenizer, real_text))
+    real_right, _ = mark(real_chosen, real_y)
+    print(f"  real person: {real_right.sum()}/{len(seen)} fully right, {real_right[~seen].sum()}/{(~seen).sum()} on wording not in our examples")
+    for i in (~real_right).nonzero().flatten().tolist():
+        print(f"    {real_text[i]}  | want {describe(real_y[i])} | got {describe(real_chosen[i])}")
     (HERE / "models" / f"{name}.json").write_text(json.dumps({"score": share, "wrong": wrong}, indent=1, ensure_ascii=False), encoding="utf8")
 
 

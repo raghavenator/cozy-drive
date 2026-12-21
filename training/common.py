@@ -20,6 +20,17 @@ def load(name):
     return [row["text"] for row in rows], torch.tensor(answers)
 
 
+def load_real():
+    """Sentences typed by real people. True marks the ones that also appear in our own examples."""
+    lines = (HERE / "real_sentences.txt").read_text(encoding="utf8").splitlines()
+    pairs = [line.split("=>") for line in lines if line and not line.startswith("#")]
+    texts = [text.strip() for text, _ in pairs]
+    commands = [dict(part.split("=") for part in answer.split()) for _, answer in pairs]
+    answers = [[values.index(command.get(slot, "none")) for slot, values in SLOTS.items()] for command in commands]
+    ours = {text.lower() for name in ("train.jsonl", "validation.jsonl") for text in load(name)[0]}
+    return texts, torch.tensor(answers), torch.tensor([text.lower() in ours for text in texts])
+
+
 def load_minilm():
     cache = HERE / ".cache"
     return AutoTokenizer.from_pretrained(MODEL, cache_dir=cache), AutoModel.from_pretrained(MODEL, cache_dir=cache)
@@ -51,10 +62,10 @@ def choose(scores):
 
 
 def forgive(answers):
-    """"Go" says nothing extra once a place or a speed is given, so both answers count."""
-    drive, destination, speed = (list(SLOTS).index(slot) for slot in ("drive", "destination", "speed"))
+    """"Go" says nothing extra once a place, speed, direction or move is given, so both answers count."""
+    drive, *others = (list(SLOTS).index(slot) for slot in ("drive", "destination", "speed", "direction", "move"))
     out = answers.clone()
-    extra = (out[:, drive] == SLOTS["drive"].index("go")) & ((out[:, destination] > 0) | (out[:, speed] > 0))
+    extra = (out[:, drive] == SLOTS["drive"].index("go")) & (out[:, others] > 0).any(1)
     out[extra, drive] = 0
     return out
 
