@@ -35,10 +35,14 @@ export interface Brain {
   read(text: string): Promise<Command | null>;
 }
 
-/** Only the slots that were filled, such as "speed: slow, headlights: on". */
-export function summarise(command: Command): string {
+const LABELS: Record<Slot, string> = {
+  drive: 'drive', destination: 'go to', speed: 'speed', direction: 'direction', move: 'move', tactic: 'race move',
+  headlights: 'lights', time: 'time', rain: 'rain', camera: 'camera',
+};
+
+/** Only the slots that were filled, such as "speed: slow" and "lights: on". */
+export function summarise(command: Command): string[] {
   return (Object.keys(SLOTS) as Slot[])
     .filter((slot) => command[slot] !== 'none')
-    .map((slot) => `${slot}: ${command[slot]}`)
-    .join(', ');
+    .map((slot) => `${LABELS[slot]}: ${command[slot].replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)}`);
 }

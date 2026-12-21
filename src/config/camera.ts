@@ -1,5 +1,7 @@
 export const cameraConfig = {
   chase: {
+    /** Where the car usually is on screen, 0 = top, 1 = bottom. */
+    screenY: 0.6,
     distance: 15,
     /** Extra distance at speedRef. */
     distanceAtSpeed: 2,
@@ -28,6 +30,8 @@ export const cameraConfig = {
   },
   /** AI race mode: behind both cars, pulling back as they spread out. */
   race: {
+    /** Where the car usually is on screen, 0 = top, 1 = bottom. */
+    screenY: 0.48,
     distance: 17,
     height: 6.5,
     /** Extra distance and height for each metre between the cars. */

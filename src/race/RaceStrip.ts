@@ -9,7 +9,7 @@ export class RaceStrip {
 
   constructor(parent: HTMLElement) {
     this.root.className = 'race-strip';
-    this.root.innerHTML = '<div><i></i><i></i></div><small>Try: go fast, boost, overtake, block</small>';
+    this.root.innerHTML = '<div><i></i><i></i></div>';
     this.dots = [...this.root.querySelectorAll('i')];
     this.big = document.createElement('div');
     this.big.className = 'race-count';

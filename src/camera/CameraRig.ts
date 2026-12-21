@@ -20,6 +20,9 @@ export class CameraRig {
   title = false;
   /** Both cars of a race, the leader first, and which way the trail runs. */
   race: { cars: [Object3D, Object3D]; yaw: number } | null = null;
+  /** Share of the screen's height, from the top, that message boxes cover. The view moves down to clear them. */
+  covered = 0;
+  private lowered = 0;
   private readonly raceView = { gap: 0, x: 0, y: 0, z: 0, yaw: 0, fresh: true };
   private titleTime = 0;
   private orbit: OrbitControls | null = null;
@@ -98,6 +101,7 @@ export class CameraRig {
   }
 
   update(car: Object3D, physics: VehiclePhysics, dt: number): void {
+    this.clearBoxes(dt);
     if (this.orbit) {
       this.orbit.update();
       this.keepAboveGround(0.3);
@@ -126,6 +130,17 @@ export class CameraRig {
 
     this.camera.fov = damp(this.camera.fov, lerp(view.fov, view.fovAtSpeed, fast), cameraConfig.fovFollow, dt);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Slide the picture down so the car sits in the middle of what is left below the boxes. */
+  private clearBoxes(dt: number): void {
+    const driving = !this.orbit && !this.title && !this.arrival;
+    const usual = this.race ? cameraConfig.race.screenY : cameraConfig.chase.screenY;
+    const want = driving && this.covered > 0 ? clamp((1 + this.covered) / 2 - usual, 0, 0.32) : 0;
+    this.lowered = damp(this.lowered, want, 4, dt);
+    const { camera } = this;
+    if (this.lowered < 0.002) camera.clearViewOffset();
+    else camera.setViewOffset(camera.aspect, 1, 0, -this.lowered, camera.aspect, 1);
   }
 
   private placeTitle(car: Object3D, dt: number): void {

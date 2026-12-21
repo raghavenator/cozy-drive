@@ -78,11 +78,10 @@ export class Autopilot {
     this.stuck = this.recovering = 0;
   }
 
-  /** Carry on to the last target. False if the car is already there. */
-  resume(car: VehiclePhysics, terrain: Terrain): boolean {
-    if (this.distance(car, terrain) < c.arrive * 2) return false;
-    this.setOff();
-    return true;
+  /** Carry on to the last target or, once there, set off for the far end of the trail. */
+  resume(car: VehiclePhysics, terrain: Terrain): void {
+    if (this.distance(car, terrain) < c.arrive * 2) this.goTo(car.position.z < terrain.goal.z / 2 ? 'landmark' : 'start', car, terrain);
+    else this.setOff();
   }
 
   private setOff(): void {

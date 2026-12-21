@@ -1,10 +1,16 @@
 # Cozy Drive
 
-A calm 3D driving game for the browser. No timers, no damage, no fail states.
+A calm 3D driving game for the browser. No damage, no fail states, and no timers unless you choose to race.
 
 **Play it:** https://raghavenator.github.io/cozy-drive/
 
-**Status: Phase 4, all planned phases done.** Pick one of six places and three cars, then drive a trail from A to a landmark at B, or wander off anywhere. Every route is generated from a seed.
+Pick one of six places and three cars, then drive a trail from A to a landmark at B, or wander off anywhere. Every route is generated from a seed.
+
+## Talk to it
+
+![Typing to the car](docs/images/talk.jpg)
+
+Tick **Talk to the car** and type what you want: "take it slow", "make it sunset", "do a drift". Or tick **AI race mode** and command two cars against each other. A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
 
 ## Run it
 
@@ -29,10 +35,10 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | H | Headlights |
 | M | Mute |
 | P | Photo mode: freezes the car, drag to orbit, scroll to zoom |
+| ` | Tuning panel |
 | Esc | Menu: change place or car, day and night, rain, sound, graphics quality |
 
 On a phone or tablet, push the on-screen stick where you want to go (down brakes, then reverses) and hold the round button with the parking brake symbol for the handbrake. The headlights button is above it. Reset, camera, photo mode and the menu are at the top right. Prefer steering with your right thumb? Turn on **Joystick right** in the menu and everything swaps sides. The stick's feel is set in `src/config/touch.ts`.
-| ` | Tuning panel |
 
 ## Where to tweak things
 
@@ -55,7 +61,9 @@ Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" 
 - `src/core` has keyboard input, math helpers and the fixed 120 Hz physics clock. Rendering interpolates between steps.
 - `src/vehicle` splits each car in three: `DriveInput` (smooths keys), `VehiclePhysics` (suspension rays and tyre forces, no rendering) and `VehicleModel` (meshes, no physics).
 - `src/world` builds one place from an environment and a seed. `Terrain` is the pure height function, `Route` is the trail, `TerrainChunks` and `Foliage` draw what is near the car, and `World` ties them together. Physics only sees the `Ground` interface, a single `raycast` method. Rapier can implement that later without changing the suspension or tyre code. Trees, rocks and buildings are simple circles that nudge the car away through `VehiclePhysics.pushFrom`.
-- `src/talk` is **Talk to the car**, a mode you tick on the title screen. A `Brain` turns a typed sentence into a `Command` from the fixed list in `commands.ts`, and `Autopilot` and `TalkMode` carry it out. The brain is plain word matching for now. Speeds and distances are in `src/config/autopilot.ts`.
+- `src/talk` is **Talk to the car**, a mode you tick on the title screen. A `Brain` turns a typed sentence into a `Command` from the fixed list in `commands.ts`, and `Autopilot` and `TalkMode` carry it out. `ModelBrain` runs the trained model in a worker and falls back to `wordMatcher` if it cannot load. `examples.ts` has the messages to tap. Speeds and distances are in `src/config/autopilot.ts`.
+- `src/race` is **AI race mode**: two cars, two message boxes, one model. `Race` has the rules and the racing moves, tuned in `src/config/race.ts`.
+- `training` has the Python scripts and sentences behind the model.
 - `src/environments` holds environment configs. `trail` in each one sets the route: its seed, length, bends and where B lies. Adding `trail.climb` turns it into an off-road climb, as in Desert Sunset Mesas: total height, number of steep pitches, how often obstacles come and how tough they are. `src/world/Climb.ts` shapes the ledges, humps, slabs, dips, leaning stretches, loose sand and boulders.
 - `src/sky` has the dome, stars and moon. `AuroraMap` draws the aurora into a small texture of the upper sky, and the dome, the snow and the lake ice all read from it, so the reflections always match.
 - `src/sky/DayNight.ts` works out the light for any hour and weather. Each place blends its signature light in around its own hour.
@@ -70,6 +78,7 @@ Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" 
 2. **The drive** (done): chunked noise terrain, trail, A to B, arrival moment.
 3. **Northern Lights Tundra** (done): aurora, stars, snow, frozen lakes, post-processing, sound, pause menu and quality presets.
 4. **More** (done): SUV, pickup, four more environments, title screen, day/night cycle and soft rain.
+5. **Talk to the car** (done): typed commands read by a small model, and AI race mode.
 
 ## Deploying
 

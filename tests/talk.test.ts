@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { environments } from '../src/environments';
 import { Autopilot } from '../src/talk/Autopilot';
-import { type Command, type Destination, NOTHING } from '../src/talk/commands';
+import { type Command, type Destination, NOTHING, summarise } from '../src/talk/commands';
+import { RACE_EXAMPLES, TALK_EXAMPLES } from '../src/talk/examples';
 import { viewpoints } from '../src/talk/viewpoints';
 import { wordMatcher } from '../src/talk/wordMatcher';
 import { vehicles } from '../src/vehicle';
@@ -28,6 +29,14 @@ describe('word matching', () => {
     ['overtake them', { tactic: 'overtake' }],
   ])('%s', async (text, expected) => {
     expect(await wordMatcher.read(text)).toEqual({ ...NOTHING, ...expected });
+  });
+
+  it('knows every example the player can tap', async () => {
+    for (const text of [...TALK_EXAMPLES, ...RACE_EXAMPLES]) expect(await wordMatcher.read(text), text).not.toBeNull();
+  });
+
+  it('describes a command in plain words', () => {
+    expect(summarise({ ...NOTHING, headlights: 'on', drive: 'turnBack' })).toEqual(['drive: turn back', 'lights: on']);
   });
 
   it('says so when nothing matches', async () => {
@@ -142,6 +151,16 @@ describe.each(environments.map((env) => [env.id, env] as const))('autopilot in %
       if (car.forwardSpeed > 4) slide = Math.max(slide, Math.abs(Math.atan2(car.velocity.dot(car.left), car.forwardSpeed)));
     }
     expect(slide).toBeGreaterThan(0.3);
+  });
+
+  it('sets off for the far end when told to go from where it arrived', () => {
+    const terrain = new Terrain(environments[0], environments[0].trail.seed);
+    const car = new VehiclePhysics(vehicles[0], terrain.ground);
+    const pilot = new Autopilot(() => {});
+    car.placeAt(terrain.route.xAt(0), 0, 0);
+    expect(pilot.goTo('start', car, terrain)).toBe(false);
+    pilot.resume(car, terrain);
+    expect([pilot.mode, pilot.destination]).toEqual(['driving', 'landmark']);
   });
 
   it('stops when told to', () => {

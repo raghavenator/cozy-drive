@@ -2,6 +2,7 @@ import type { Object3D, Scene } from 'three';
 import { TyreSpray } from '../effects/TyreSpray';
 import { TyreTracks } from '../effects/TyreTracks';
 import { summarise } from '../talk/commands';
+import { RACE_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
 import { TalkBox } from '../ui/TalkBox';
@@ -22,7 +23,7 @@ export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nex
   model(): VehicleModel;
 }
 
-const HINTS = ['Go fast', 'Overtake them'];
+const HINTS = ['Go fast', 'Slow down a bit'];
 
 /** "AI race mode": two cars, two message boxes and one model that reads for both. */
 export class RaceMode {
@@ -52,6 +53,7 @@ export class RaceMode {
       const head = document.createElement('header');
       box.prepend(head);
       box.setPlaceholder(HINTS[i]);
+      box.offer(RACE_EXAMPLES);
       this.heads.push(head);
       return box;
     });
@@ -153,12 +155,16 @@ export class RaceMode {
     this.rivalModel.setHeadlights(on);
   }
 
+  get bottom(): number {
+    return Math.max(...this.boxes.map((box) => box.bottom));
+  }
+
   focus(): void {
     if (!this.boxes[1].focused) this.boxes[0].focus();
   }
 
-  private say(racer: Racer, text: string, understood = ''): void {
-    this.boxes[this.race.racers.indexOf(racer)].say(text, understood);
+  private say(racer: Racer, text: string, heard = '', understood: string[] = []): void {
+    this.boxes[this.race.racers.indexOf(racer)].say(text, heard, understood);
   }
 
   private async hear(i: number, text: string): Promise<void> {
@@ -167,11 +173,11 @@ export class RaceMode {
     if (round !== this.round) return;
     const racer = this.race.racers[i];
     if (!command) {
-      this.say(racer, 'Sorry, I didn\'t get that. Try "go fast", "boost" or "overtake them".');
+      this.say(racer, 'Sorry, I didn\'t get that. Try "go fast", "boost" or "overtake them".', text);
       return;
     }
     if (racer.time !== null) {
-      this.say(racer, 'I\'ve already finished!');
+      this.say(racer, 'I\'ve already finished!', text, summarise(command));
       return;
     }
     const model = i ? this.rivalModel : this.hooks.model();
@@ -179,6 +185,6 @@ export class RaceMode {
       ...this.hooks, car: racer.car, setHeadlights: (on) => model.setHeadlights(on), nextCamera: () => false,
       tactic: (tactic) => this.race.use(tactic, racer, this.hooks.world().terrain),
     });
-    this.say(racer, reply, `Understood: ${summarise(command)}`);
+    this.say(racer, reply, text, summarise(command));
   }
 }

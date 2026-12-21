@@ -958,11 +958,10 @@ body:not(.touch) .touch-only {
 
 .talk {
   position: absolute;
-  left: 0;
-  right: 0;
+  /* To the side, because the car is in the middle. */
+  left: 24px;
   bottom: 24px;
-  margin-inline: auto;
-  width: min(560px, calc(100% - 260px));
+  width: min(460px, calc(100% - 200px));
   box-sizing: border-box;
   padding: 12px 14px 14px;
   border-radius: 24px;
@@ -985,7 +984,7 @@ body:not(.touch) .touch-only {
   line-height: 1.3;
 }
 
-.talk small {
+.talk .note {
   display: block;
   margin: 2px 6px 0;
   font-size: 13px;
@@ -993,7 +992,7 @@ body:not(.touch) .touch-only {
   opacity: 0.8;
 }
 
-.talk div {
+.talk .message {
   display: flex;
   gap: 8px;
   margin-top: 9px;
@@ -1021,7 +1020,7 @@ body:not(.touch) .touch-only {
   opacity: 1;
 }
 
-.talk button {
+.talk .message button {
   padding: 10px 18px;
   border: 0;
   border-radius: 15px;
@@ -1030,6 +1029,71 @@ body:not(.touch) .touch-only {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+}
+
+.talk .heard {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.talk .heard:empty {
+  display: none;
+}
+
+.talk .heard q {
+  min-width: 3.5em;
+  margin-right: 3px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.talk .heard b {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(255, 207, 116, 0.22);
+  color: #ffdf9f;
+  font-weight: 700;
+}
+
+/* A long row scrolls sideways instead of wrapping. */
+.talk .examples {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.talk .examples button {
+  flex: none;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 246, 230, 0.16);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.talk .examples button:hover {
+  background: rgba(255, 246, 230, 0.28);
+}
+
+.talk .examples button:focus-visible {
+  outline-offset: -3px;
 }
 
 .talk :focus-visible {
@@ -1088,7 +1152,7 @@ body:not(.touch) .touch-only {
   left: 50%;
   width: min(520px, calc(100% - 180px));
   box-sizing: border-box;
-  padding: 14px 24px 8px;
+  padding: 14px 24px;
   border-radius: 20px;
   background: var(--ink);
   text-align: center;
@@ -1105,7 +1169,6 @@ body:not(.touch) .touch-only {
 .race-strip div {
   position: relative;
   height: 6px;
-  margin-bottom: 8px;
   border-radius: 3px;
   background: rgba(255, 246, 230, 0.35);
 }
@@ -1119,12 +1182,6 @@ body:not(.touch) .touch-only {
   border: 2px solid #3a2c26;
   border-radius: 50%;
   background: var(--car);
-}
-
-.race-strip small {
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0.85;
 }
 
 .race-count {
@@ -1152,14 +1209,6 @@ body:not(.touch) .touch-only {
   padding: 12px 20px 11px;
 }
 
-.touch .race-strip div {
-  margin: 0;
-}
-
-.touch .race-strip small {
-  display: none;
-}
-
 /* Clear of a phone's keyboard, and one above the other when it is held upright. */
 .touch .race-boxes {
   top: calc(66px + var(--safe-t));
@@ -1170,6 +1219,19 @@ body:not(.touch) .touch-only {
 }
 
 @media (max-width: 640px) {
+  /* Room for every tag. The player has only just typed the message anyway. */
+  .talk .heard {
+    flex-wrap: wrap;
+  }
+
+  .talk .heard q {
+    display: none;
+  }
+
+  .talk p {
+    font-size: 15px;
+  }
+
   .race-boxes,
   .touch .race-boxes {
     flex-direction: column;
@@ -1183,16 +1245,15 @@ body:not(.touch) .touch-only {
     max-width: none;
     padding: 9px 11px 11px;
   }
-
-  .race-boxes p {
-    font-size: 15px;
-  }
 }
 
 /* At the top on touch screens, clear of the stick and the pop-up keyboard. */
 .touch .talk {
   top: calc(76px + var(--safe-t));
+  left: 0;
+  right: 0;
   bottom: auto;
+  margin-inline: auto;
   width: min(440px, calc(100% - 32px));
 }
 
@@ -1384,7 +1445,7 @@ body:not(.touch) .touch-only {
 
 /* Phones on their side have no height to spare. */
 @media (max-height: 480px) {
-  .race-boxes small:not(.note) {
+  .race-boxes .heard {
     display: none;
   }
 }

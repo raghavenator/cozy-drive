@@ -1,10 +1,11 @@
 import { onTap } from './onTap';
 
-/** Message box for "Talk to the car": what it said last, what it understood, and a place to type. */
+/** Message box for "Talk to the car": what it said last, what it understood, examples to tap and a place to type. */
 export class TalkBox {
   private readonly root = document.createElement('form');
   private readonly line: HTMLElement;
-  private readonly understood: HTMLElement;
+  private readonly heard: HTMLElement;
+  private readonly examples: HTMLElement;
   private readonly loading: HTMLElement;
   private readonly input: HTMLInputElement;
   private visible = false;
@@ -18,18 +19,20 @@ export class TalkBox {
     this.root.setAttribute('aria-label', `Talk to ${label}`);
     this.root.innerHTML = `
       <p role="status"></p>
-      <small></small>
+      <div class="heard"></div>
       <small class="note"></small>
-      <div>
+      <div class="examples" role="group" aria-label="Examples to tap"></div>
+      <div class="message">
         <input type="text" aria-label="Message to ${this.label}" placeholder="Find a nice view" maxlength="160" autocomplete="off" enterkeyhint="send">
         <button type="submit">Send</button>
       </div>`;
     parent.append(this.root);
     this.line = this.root.querySelector('p')!;
-    this.understood = this.root.querySelector('small')!;
+    this.heard = this.root.querySelector('.heard')!;
+    this.examples = this.root.querySelector('.examples')!;
     this.loading = this.root.querySelector('.note')!;
     this.input = this.root.querySelector('input')!;
-    const button = this.root.querySelector('button')!;
+    const button = this.root.querySelector<HTMLButtonElement>('.message button')!;
     this.root.addEventListener('submit', (e) => {
       e.preventDefault();
       this.send();
@@ -54,9 +57,41 @@ export class TalkBox {
     if (!visible) this.input.blur();
   }
 
-  say(text: string, understood = ''): void {
+  /** The car's reply. `heard` is the player's message and `understood` what the model made of it. */
+  say(text: string, heard = '', understood: string[] = []): void {
     this.line.textContent = text;
-    this.understood.textContent = understood;
+    this.heard.replaceChildren();
+    if (!heard) return;
+    const quote = document.createElement('q');
+    quote.textContent = heard;
+    this.heard.append(quote);
+    for (const part of understood.length ? understood : ['no command found']) {
+      const tag = document.createElement('b');
+      tag.textContent = part;
+      this.heard.append(tag);
+    }
+  }
+
+  /** Offer messages to tap, `count` at a time. A used one is swapped for the next in line. */
+  offer(messages: readonly string[], count = messages.length): void {
+    let next = count;
+    this.examples.replaceChildren(...messages.slice(0, count).map((message) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = message;
+      // Leaves the text box focused, or a phone's keyboard closed.
+      button.addEventListener('mousedown', (e) => e.preventDefault());
+      onTap(button, () => {
+        this.onSend(button.textContent!);
+        if (count < messages.length) button.textContent = messages[next++ % messages.length];
+      });
+      return button;
+    }));
+  }
+
+  /** Where the box ends, in pixels from the top of the screen. */
+  get bottom(): number {
+    return this.visible ? this.root.getBoundingClientRect().bottom : 0;
   }
 
   /** Put something above the reply, such as whose box this is. */

@@ -43,8 +43,8 @@ export function obey(command: Command, pilot: Autopilot, hooks: CarHooks): strin
   } else if (command.direction !== 'none') {
     pilot.drive(reverse, car, terrain);
   } else if (command.drive === 'go' || (pilot.mode !== 'driving' && command.speed !== 'none' && command.speed !== 'slower')) {
-    const { destination } = pilot;
-    done.push(pilot.resume(car, terrain) ? `heading for ${nameOf(destination, here)}` : `we're already at ${nameOf(destination, here)}`);
+    pilot.resume(car, terrain);
+    done.push(`heading for ${nameOf(pilot.destination, here)}`);
   }
 
   if (command.direction !== 'none') done.push(reverse ? 'driving backwards' : 'driving forwards');

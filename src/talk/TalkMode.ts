@@ -3,6 +3,7 @@ import type { DriveKeys } from '../vehicle/DriveInput';
 import { Autopilot } from './Autopilot';
 import { summarise } from './commands';
 import type { ModelBrain } from './ModelBrain';
+import { TALK_EXAMPLES } from './examples';
 import { type CarHooks, nameOf, obey } from './obey';
 
 /** "Talk to the car": reads what the player types and gets the car to do it. */
@@ -18,6 +19,7 @@ export class TalkMode {
   /** A fresh drive: parked and waiting to be told what to do. */
   reset(): void {
     this.pilot.reset(this.hooks.world().terrain);
+    this.box.offer(TALK_EXAMPLES, 3);
     this.box.say(`Hi, I'm ${this.hooks.car.config.name}. Where shall we go?`);
   }
 
@@ -25,6 +27,10 @@ export class TalkMode {
     // Nobody else pays for the download.
     if (visible) this.brain.load();
     this.box.setVisible(visible);
+  }
+
+  get bottom(): number {
+    return this.box.bottom;
   }
 
   focus(): void {
@@ -45,7 +51,7 @@ export class TalkMode {
 
   async hear(text: string): Promise<void> {
     const command = await this.brain.read(text);
-    if (command) this.box.say(obey(command, this.pilot, this.hooks), `Understood: ${summarise(command)}`);
-    else this.box.say("Sorry, I didn't get that. Try \"go to the landmark\" or \"turn the lights on\".");
+    if (command) this.box.say(obey(command, this.pilot, this.hooks), text, summarise(command));
+    else this.box.say("Sorry, I didn't get that. Try \"go to the landmark\" or \"turn the lights on\".", text);
   }
 }

@@ -203,6 +203,8 @@ export class Game {
     // Everything that follows the car follows the leader of a race.
     const car = this.rig.race?.cars[0] ?? this.model.root;
     const { camera } = this.rig;
+    // On phones the message boxes are at the top, in front of the view.
+    this.rig.covered = document.body.classList.contains('touch') ? Math.max(this.talk.bottom, this.race.bottom) / window.innerHeight : 0;
     if (!this.menu.open) this.rig.update(car, this.physics, dt);
     this.updateLight(dt);
     this.sky.update(this.renderer, this.time, dt, camera.position, car.position);

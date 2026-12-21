@@ -86,8 +86,11 @@ is now 954 sentences, 110 of them with a racing move, so scores do not compare e
 | Word matching | 40% (384/954) | 19/30 |
 | Fine-tuned, run 0 | 80.8% | 27/30 |
 | Fine-tuned, run 1 | 80.0% | 27/30 |
+| Fine-tuned, run 2 | 80.1% | 25/30 |
+| Average of the three | 80.3% | 26/30 |
 | Run 0 shrunk to 8 bits, as used in the game | 79.9% | 28/30 |
 
 - This still misses the 90% target.
+- The game uses run 0, the best of the three on validation, so its own score is slightly flattering.
 - Run 0 on sentences with a racing move: 83.6% fully right. On the 844 without one: 80.5%, with 2 racing moves imagined.
 - The gear and place examples were added because of mistakes on the 30 real sentences, so that score is now flattering.
