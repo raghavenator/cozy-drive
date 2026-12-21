@@ -1,7 +1,7 @@
 import { TalkBox } from '../ui/TalkBox';
 import type { DriveKeys } from '../vehicle/DriveInput';
 import { Autopilot } from './Autopilot';
-import { summarise } from './commands';
+import { type Command, isEmpty, summarise } from './commands';
 import type { ModelBrain } from './ModelBrain';
 import { TALK_EXAMPLES } from './examples';
 import { type CarHooks, nameOf, obey } from './obey';
@@ -50,8 +50,15 @@ export class TalkMode {
   }
 
   async hear(text: string): Promise<void> {
-    const command = await this.brain.read(text);
-    if (command) this.box.say(obey(command, this.pilot, this.hooks), text, summarise(command));
+    const meanings = await this.brain.read(text);
+    // Racing moves are never what is meant without a race.
+    const possible = meanings.filter((command, i) => !i || command.tactic === 'none');
+    if (possible.length > 1) this.box.ask(text, possible, (command) => this.act(text, command));
+    else this.act(text, possible[0]);
+  }
+
+  private act(text: string, command: Command): void {
+    if (!isEmpty(command)) this.box.say(obey(command, this.pilot, this.hooks), text, summarise(command));
     else this.box.say("Sorry, I didn't get that. Try \"go to the landmark\" or \"turn the lights on\".", text);
   }
 }

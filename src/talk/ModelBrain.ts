@@ -1,15 +1,15 @@
-import { type Brain, type Command, NOTHING } from './commands';
+import { type Brain, type Command, NOTHING, type Reading } from './commands';
 import type { FromWorker, ToWorker } from './modelWorker';
 
 /** The trained model, running in a background worker. Falls back to `backup` while loading or if it breaks. */
-export class ModelBrain implements Brain {
+export class ModelBrain {
   state: 'waiting' | 'loading' | 'ready' | 'failed' = 'waiting';
   /** Percent downloaded. */
   private progress = 0;
   private readonly watchers: (() => void)[] = [];
   private worker: Worker | null = null;
   private nextId = 0;
-  private readonly waiting = new Map<number, { text: string; answer(command: Command | null | Promise<Command | null>): void }>();
+  private readonly waiting = new Map<number, { text: string; answer(reading: Reading | Promise<Reading>): void }>();
 
   constructor(private readonly backup: Brain) {}
 
@@ -48,13 +48,19 @@ export class ModelBrain implements Brain {
     }
   }
 
-  read(text: string): Promise<Command | null> {
-    if (this.state !== 'ready') return this.backup.read(text);
+  /** Never empty. A command with nothing in it means the sentence was not understood. */
+  read(text: string): Promise<Reading> {
+    if (this.state !== 'ready') return this.simple(text);
     return new Promise((answer) => {
       const id = this.nextId++;
       this.waiting.set(id, { text, answer });
       this.send({ id, text });
     });
+  }
+
+  /** Word matching is never in doubt. */
+  private async simple(text: string): Promise<Reading> {
+    return [(await this.backup.read(text)) ?? NOTHING];
   }
 
   private send(message: ToWorker): void {
@@ -68,7 +74,7 @@ export class ModelBrain implements Brain {
       this.onChange(100);
     } else if ('failed' in message) this.fail(message.failed);
     else {
-      this.waiting.get(message.id)?.answer(message.command && ({ ...NOTHING, ...message.command } as Command));
+      this.waiting.get(message.id)?.answer(message.commands.map((command) => ({ ...NOTHING, ...command }) as Command));
       this.waiting.delete(message.id);
     }
   }
@@ -78,7 +84,7 @@ export class ModelBrain implements Brain {
     this.state = 'failed';
     this.worker?.terminate();
     this.worker = null;
-    for (const { text, answer } of this.waiting.values()) answer(this.backup.read(text));
+    for (const { text, answer } of this.waiting.values()) answer(this.simple(text));
     this.waiting.clear();
     this.onChange(0);
   }

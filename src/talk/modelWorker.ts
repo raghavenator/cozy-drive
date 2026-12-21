@@ -1,5 +1,6 @@
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import { readings } from './doubt';
 import { Tokenizer } from './tokenizer';
 
 /** Runs the trained model away from the main thread, so reading a sentence never drops a frame. */
@@ -8,7 +9,8 @@ export type FromWorker =
   | { progress: number }
   | { ready: true }
   | { failed: string }
-  | { id: number; command: Record<string, string> | null };
+  /** The likeliest command first. More than one means the model is unsure. */
+  | { id: number; commands: Record<string, string>[] };
 
 const post = (message: FromWorker) => self.postMessage(message);
 let tokenizer: Tokenizer;
@@ -61,19 +63,11 @@ async function load(folder: string): Promise<void> {
   await read('warm up');
 }
 
-async function read(text: string): Promise<Record<string, string> | null> {
+async function read(text: string): Promise<Record<string, string>[]> {
   const ids = tokenizer.encode(text);
   const tensor = (values: number[]) => new ort.Tensor('int64', BigInt64Array.from(values, BigInt), [1, values.length]);
   const { scores } = await session.run({ input_ids: tensor(ids), attention_mask: tensor(ids.map(() => 1)) });
-  const all = scores.data as Float32Array;
-  // The scores for every choice of every slot lie end to end. Take the best in each slot.
-  const command: Record<string, string> = {};
-  let from = 0;
-  for (const [slot, choices] of slots) {
-    const own = all.subarray(from, (from += choices.length));
-    command[slot] = choices[own.indexOf(Math.max(...own))];
-  }
-  return Object.values(command).some((choice) => choice !== 'none') ? command : null;
+  return readings(scores.data as Float32Array, slots);
 }
 
 self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
@@ -82,7 +76,7 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
       await load(data.load);
       post({ ready: true });
     } else {
-      post({ id: data.id, command: await read(data.text) });
+      post({ id: data.id, commands: await read(data.text) });
     }
   } catch (error) {
     post({ failed: String(error) });

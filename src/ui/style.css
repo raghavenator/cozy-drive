@@ -1141,6 +1141,22 @@ body:not(.touch) .touch-only {
   scrollbar-width: none;
 }
 
+/* A question takes the place of the examples. */
+.talk .choices,
+.talk.asking .examples:not(.choices) {
+  display: none;
+}
+
+.talk.asking .choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.talk .choices button:not(:last-child) {
+  background: #ffe2a6;
+  color: #4a3527;
+}
+
 .talk .examples.wrap {
   flex-wrap: wrap;
 }

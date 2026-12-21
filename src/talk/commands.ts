@@ -29,6 +29,13 @@ export const NOTHING: Readonly<Command> = {
   drive: 'none', destination: 'none', speed: 'none', direction: 'none', move: 'none', tactic: 'none', headlights: 'none', time: 'none', rain: 'none', camera: 'none',
 };
 
+/** What a sentence may mean. More than one command is a question to put to the player, likeliest first. */
+export type Reading = Command[];
+
+export function isEmpty(command: Command): boolean {
+  return Object.values(command).every((choice) => choice === 'none');
+}
+
 /** Turns a sentence into a command, or null if it does not sound like one. */
 export interface Brain {
   readonly name: string;
@@ -45,4 +52,26 @@ export function summarise(command: Command): string[] {
   return (Object.keys(SLOTS) as Slot[])
     .filter((slot) => command[slot] !== 'none')
     .map((slot) => `${LABELS[slot]}: ${command[slot].replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`)}`);
+}
+
+const PHRASES: { [S in Slot]: Record<Exclude<Command[S], 'none'>, string> } = {
+  drive: { go: 'go', stop: 'stop', turnBack: 'turn back' },
+  destination: { landmark: 'go to the landmark', start: 'go to the start', viewpoint: 'find a nice view' },
+  speed: { slow: 'go slowly', normal: 'go at normal speed', fast: 'go fast', slower: 'slow down', faster: 'speed up' },
+  direction: { forward: 'drive forwards', reverse: 'drive backwards' },
+  move: { left: 'turn left', right: 'turn right', drift: 'drift', driftLeft: 'drift left', driftRight: 'drift right' },
+  tactic: { boost: 'boost', overtake: 'overtake', block: 'block' },
+  headlights: { on: 'lights on', off: 'lights off' },
+  time: { morning: 'make it morning', midday: 'make it midday', sunset: 'make it sunset', night: 'make it night' },
+  rain: { on: 'start the rain', off: 'stop the rain' },
+  camera: { next: 'change the camera' },
+};
+
+/** The command as something to tap, such as "Go fast, lights on". */
+export function phrase(command: Command): string {
+  const parts = (Object.keys(SLOTS) as Slot[])
+    .filter((slot) => command[slot] !== 'none')
+    .map((slot) => (PHRASES[slot] as Record<string, string>)[command[slot]]);
+  const text = (parts.length > 1 ? parts.filter((part) => part !== 'go') : parts).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

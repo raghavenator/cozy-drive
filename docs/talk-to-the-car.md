@@ -51,6 +51,24 @@ What these numbers do not show:
 - The check sentences come from the same author as the training ones, so real players will be harder to understand.
 - Speed on phones has not been measured.
 
+## Asking when unsure
+
+The model scores every choice, not only the winner. When the top two in a slot are close, the car asks "Which one did you
+mean?" and offers up to three commands to tap. Nothing was retrained for this.
+
+The limit for "close" was picked on half of the check sentences and measured on the other half (477 sentences):
+
+| | Share |
+|---|---|
+| Right without asking | 79.7% |
+| How often the car asks | 15.5% |
+| Wrong answers it catches by asking | 46% (45 of 97) |
+| Right answers it interrupts | 8% (29 of 380) |
+| Right after asking, if the player taps the right one | up to 85.3% |
+
+The other half of the mistakes are confident ones, which asking cannot catch. On the 30 real sentences the car asks
+about 7: both wrong ones, and 5 it already had right.
+
 ## AI race
 
 ![Two cars racing](images/race.jpg)
@@ -67,6 +85,7 @@ block. The race does not start until both cars have been told how to race, by ty
 - **The simpler of two designs.** Letting each slot focus on its own words scored no better over three runs, so it was
   dropped.
 - **A way out when it fails.** If the model cannot download, the game uses word matching and says so.
+- **Asking instead of guessing.** The limit trades caught mistakes against needless questions, so it was measured, not guessed.
 - **Cutting a feature.** Races first had slippery bends that made fast cars slide. It felt fake in play, so it was removed.
 
 ## Built with Claude Code

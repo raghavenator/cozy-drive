@@ -9,6 +9,7 @@ The model reads a sentence and fills in the command form from `src/talk/commands
 | `train_answer_layer.py`, `common.py` | Train the answer layer on top of an unchanged MiniLM. |
 | `fine_tune.py` | Trains MiniLM and the answer layer together. |
 | `export_model.py` | Shrinks the trained model and writes `public/talk/` for the game. |
+| `check_doubt.py` | Measures when the car should ask instead of guess. The limit it led to is `SURE` in `src/talk/doubt.ts`. |
 | `real_sentences.txt` | What a real person typed. Never trained on. |
 | `train.jsonl`, `validation.jsonl` | The result. Not committed, because the script rebuilds them exactly. |
 

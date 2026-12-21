@@ -1,7 +1,7 @@
 import type { Object3D, Scene } from 'three';
 import { TyreSpray } from '../effects/TyreSpray';
 import { TyreTracks } from '../effects/TyreTracks';
-import { type Command, summarise } from '../talk/commands';
+import { type Command, isEmpty, summarise } from '../talk/commands';
 import { RACE_EXAMPLES, START_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
@@ -191,10 +191,15 @@ export class RaceMode {
 
   private async hear(i: number, text: string): Promise<void> {
     const { round } = this;
-    const command = await this.brain.read(text);
+    const meanings = await this.brain.read(text);
     if (round !== this.round) return;
+    if (meanings.length > 1) this.boxes[i].ask(text, meanings, (command) => this.act(i, text, command));
+    else this.act(i, text, meanings[0]);
+  }
+
+  private act(i: number, text: string, command: Command): void {
     const racer = this.race.racers[i];
-    if (!command) {
+    if (isEmpty(command)) {
       this.say(racer, 'Sorry, I didn\'t get that. Try "go fast", "boost" or "overtake them".', text);
       return;
     }

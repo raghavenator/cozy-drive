@@ -1,4 +1,8 @@
+import { type Command, isEmpty, NOTHING, phrase } from '../talk/commands';
 import { onTap } from './onTap';
+
+const YES = /^(yes|yeah|yep|yup|y|correct|exactly)\b[\s!.]*$/i;
+const NO = /^(no|nope|nah|n|neither|none)\b[\s!.]*$/i;
 
 /** Message box for "Talk to the car": what it said last, what it understood, examples to tap and a place to type. */
 export class TalkBox {
@@ -8,6 +12,9 @@ export class TalkBox {
   private readonly examples: HTMLElement;
   private readonly loading: HTMLElement;
   private readonly input: HTMLInputElement;
+  private readonly choices: HTMLElement;
+  /** The answers on offer while the car is asking something. */
+  private question: { yes(): void; no(): void } | null = null;
   private visible = false;
 
   /** Tab in the text box calls this, when set. */
@@ -21,6 +28,7 @@ export class TalkBox {
       <p role="status"></p>
       <div class="heard"></div>
       <small class="note"></small>
+      <div class="examples choices" role="group" aria-label="What you meant"></div>
       <div class="examples" role="group" aria-label="Examples to tap"></div>
       <div class="message">
         <input type="text" aria-label="Message to ${this.label}" placeholder="Find a nice view" maxlength="160" autocomplete="off" enterkeyhint="send">
@@ -29,7 +37,8 @@ export class TalkBox {
     parent.append(this.root);
     this.line = this.root.querySelector('p')!;
     this.heard = this.root.querySelector('.heard')!;
-    this.examples = this.root.querySelector('.examples')!;
+    this.examples = this.root.querySelector('.examples:not(.choices)')!;
+    this.choices = this.root.querySelector('.choices')!;
     this.loading = this.root.querySelector('.note')!;
     this.input = this.root.querySelector('input')!;
     const button = this.root.querySelector<HTMLButtonElement>('.message button')!;
@@ -59,6 +68,7 @@ export class TalkBox {
 
   /** The car's reply. `heard` is the player's message and `understood` what the model made of it. */
   say(text: string, heard = '', understood: string[] = []): void {
+    this.closeQuestion();
     this.line.textContent = text;
     this.heard.replaceChildren();
     if (!heard) return;
@@ -70,6 +80,32 @@ export class TalkBox {
       tag.textContent = part;
       this.heard.append(tag);
     }
+  }
+
+  /** Not sure what `heard` means: offer the possible commands, and `pick` one. An empty command means none of them. */
+  ask(heard: string, commands: Command[], pick: (command: Command) => void): void {
+    const real = commands.filter((command) => !isEmpty(command));
+    this.say(real.length > 1 ? 'Which one did you mean?' : 'Did you mean this?', heard, ['not sure']);
+    const answers = [...real, NOTHING].map((command) => () => {
+      this.closeQuestion();
+      pick(command);
+    });
+    this.question = { yes: answers[0], no: answers[answers.length - 1] };
+    this.choices.replaceChildren(...answers.map((answer, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = i < real.length ? phrase(real[i]) : 'Something else';
+      button.addEventListener('mousedown', (e) => e.preventDefault());
+      onTap(button, answer);
+      return button;
+    }));
+    this.root.classList.add('asking');
+  }
+
+  private closeQuestion(): void {
+    this.question = null;
+    this.choices.replaceChildren();
+    this.root.classList.remove('asking');
   }
 
   /** Offer messages to tap, `count` at a time. A used one is swapped for the next in line. `wrap` shows them all where there is room. */
@@ -124,6 +160,8 @@ export class TalkBox {
     this.input.value = '';
     // Ready for the next message. A tap on the button takes the focus away.
     this.focus();
-    this.onSend(text);
+    if (this.question && YES.test(text)) this.question.yes();
+    else if (this.question && NO.test(text)) this.question.no();
+    else this.onSend(text);
   }
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { environments } from '../src/environments';
 import { Autopilot } from '../src/talk/Autopilot';
-import { type Command, type Destination, NOTHING, summarise } from '../src/talk/commands';
+import { type Command, type Destination, NOTHING, phrase, summarise } from '../src/talk/commands';
+import { readings } from '../src/talk/doubt';
 import { RACE_EXAMPLES, START_EXAMPLES, TALK_EXAMPLES } from '../src/talk/examples';
 import { viewpoints } from '../src/talk/viewpoints';
 import { wordMatcher } from '../src/talk/wordMatcher';
@@ -181,5 +182,30 @@ describe.each(environments.map((env) => [env.id, env] as const))('autopilot in %
     pilot.mode = 'parked';
     drive(8);
     expect(Math.abs(car.forwardSpeed)).toBeLessThan(0.3);
+  });
+});
+
+describe('asking when unsure', () => {
+  const slots: [string, string[]][] = [['drive', ['none', 'go', 'stop']], ['speed', ['none', 'slow', 'fast']], ['headlights', ['none', 'on', 'off']]];
+
+  it('gives one command when every choice is clear', () => {
+    expect(readings([5, 0, 0, 0, 0, 6, 0, 5, 0], slots)).toEqual([{ drive: 'none', speed: 'fast', headlights: 'on' }]);
+  });
+
+  it('adds the runner-up of each close call, closest first', () => {
+    expect(readings([9, 0, 0, 0, 2, 2.1, 1, 0, 1.8], slots)).toEqual([
+      { drive: 'none', speed: 'fast', headlights: 'off' },
+      { drive: 'none', speed: 'slow', headlights: 'off' },
+      { drive: 'none', speed: 'fast', headlights: 'none' },
+    ]);
+  });
+
+  it('does not ask whether "go fast" means "go" as well', () => {
+    expect(readings([2, 2, 0, 0, 0, 9, 9, 0, 0], slots)).toHaveLength(1);
+  });
+
+  it('puts commands in plain words', () => {
+    expect(phrase({ ...NOTHING, drive: 'go', speed: 'fast', headlights: 'on' })).toBe('Go fast, lights on');
+    expect(phrase({ ...NOTHING, drive: 'go' })).toBe('Go');
   });
 });
