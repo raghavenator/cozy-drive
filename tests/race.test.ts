@@ -4,6 +4,8 @@ import { CameraRig } from '../src/camera/CameraRig';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
+import rivals from '../src/race/rival.json';
+import { Rival, WEIGHTS } from '../src/race/RivalBrain';
 import { NOTHING } from '../src/talk/commands';
 import { vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
@@ -182,5 +184,39 @@ describe('the start of a race', () => {
     for (const racer of [one, two]) race.prepare(racer, { ...NOTHING, drive: 'go' }, terrain);
     run(6);
     expect(one.car.position.z - two.car.position.z).toBeGreaterThan(3);
+  });
+});
+
+describe('the rival', () => {
+  const terrain = new Terrain(environments[5], environments[5].trail.seed);
+
+  it('needs nobody to tell it how to race', () => {
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    race.racers[1].self = true;
+    race.start(terrain);
+    expect(race.waiting).toBe(true);
+    race.prepare(race.racers[0], { ...NOTHING, speed: 'fast' }, terrain);
+    expect(race.waiting).toBe(false);
+  });
+
+  it.each(['easy', 'hard'] as const)('%s beats a car of the same speed that makes no moves, within the rules', (level) => {
+    expect(rivals[level]).toHaveLength(WEIGHTS);
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    race.start(terrain);
+    const [other, me] = race.racers;
+    for (const racer of race.racers) {
+      racer.ready = true;
+      racer.pilot.cruise = 20;
+    }
+    const mind = new Rival(rivals[level]);
+    const moves: string[] = [];
+    while (!race.finished.length && race.clock < 200) {
+      const move = mind.step(race, me, terrain);
+      if (move !== 'wait') moves.push(move);
+      race.step(DT, terrain, () => {});
+    }
+    expect(race.finished[0]).toBe(me);
+    expect(moves.filter((move) => move === 'boost').length).toBeLessThanOrEqual(2);
+    expect(other.boosts).toBe(2);
   });
 });

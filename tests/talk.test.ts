@@ -1,3 +1,4 @@
+import { showFor } from '../src/ui/jackpot';
 import { describe, expect, it } from 'vitest';
 import { environments } from '../src/environments';
 import { Autopilot } from '../src/talk/Autopilot';
@@ -208,4 +209,9 @@ describe('asking when unsure', () => {
     expect(phrase({ ...NOTHING, drive: 'go', speed: 'fast', headlights: 'on' })).toBe('Go fast, lights on');
     expect(phrase({ ...NOTHING, drive: 'go' })).toBe('Go');
   });
+});
+
+it('gives each kind of suggestion its own lights', () => {
+  expect(['Go fast', 'Boost', 'Overtake', 'Block'].map(showFor)).toEqual(['fast', 'boost', 'overtake', 'block']);
+  expect(['Boost and go fast', 'Go fast and block them', 'Make it night', 'Do a drift'].map(showFor)).toEqual(['boost', 'block', 'stars', 'coins']);
 });

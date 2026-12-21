@@ -13,4 +13,4 @@ export const START_EXAMPLES = [
 ];
 
 /** Always the same ones, so they are quick to hit in a race. */
-export const RACE_EXAMPLES = ['Go fast', 'Boost', 'Overtake', 'Block'];
+export const RACE_EXAMPLES = ['Go faster', 'Boost', 'Overtake', 'Block'];

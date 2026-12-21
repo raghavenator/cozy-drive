@@ -707,6 +707,45 @@ body {
   padding: 9px 7px 10px;
 }
 
+/* Only a race has another car. */
+.rivals {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.title.race .rivals {
+  display: flex;
+}
+
+.rivals span {
+  margin-right: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rivals button {
+  flex: 1;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 13px;
+  background: rgba(255, 246, 230, 0.13);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rivals button[aria-pressed='true'] {
+  background: var(--picked);
+  color: var(--picked-ink);
+}
+
 .title footer {
   display: flex;
   flex-wrap: wrap;
@@ -739,7 +778,8 @@ body {
 /* Short windows: names say enough once there is more to choose. */
 @media (max-height: 800px) {
   .title header p,
-  .title.ai .places small {
+  .title.ai .places small,
+  .title.race .cards small {
     display: none;
   }
 }
@@ -1139,6 +1179,12 @@ body:not(.touch) .touch-only {
   margin-top: 9px;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+/* A rival talks but does not listen. */
+.talk.quiet .message,
+.talk.quiet .examples {
+  display: none;
 }
 
 /* A question takes the place of the examples. */
@@ -1612,5 +1658,118 @@ body:not(.touch) .touch-only {
 
   .ai-drives .card b {
     font-size: 14.5px;
+  }
+}
+
+/* Casino lights round a tapped suggestion. */
+.jackpot {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.jackpot svg {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px var(--a));
+  animation: jackpot-fade 1.1s ease-in both;
+}
+
+/* Dashes with no length and round ends are dots: one bulb every 11 px, in two colours. */
+.jackpot rect {
+  fill: none;
+  stroke: var(--a);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 0 22;
+  animation: jackpot-run var(--pace) linear infinite;
+}
+
+.jackpot rect + rect {
+  stroke: var(--b);
+  animation-delay: calc(var(--pace) / -2);
+}
+
+.jackpot i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.jackpot .coin {
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d98a13;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3b8, #ffc933 60%);
+}
+
+.jackpot .streak {
+  left: -14px;
+  top: -1px;
+  width: 28px;
+  height: 3px;
+}
+
+.jackpot .flame {
+  left: -6px;
+  top: -9px;
+  width: 12px;
+  height: 18px;
+  border-radius: 0;
+  clip-path: path('M6 0C7 5 12 8 12 12.500A6 5.500 0 0 1 0 12.500C0 9 4 7 6 0Z');
+}
+
+.jackpot .arrow {
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 50% 50%);
+}
+
+.jackpot .brick {
+  left: -7px;
+  top: -3px;
+  width: 14px;
+  height: 7px;
+  border-radius: 1px;
+}
+
+.jackpot .star {
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+
+@keyframes jackpot-run {
+  from { stroke-dashoffset: 22; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes jackpot-fade {
+  0%, 65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jackpot rect,
+  .jackpot rect + rect {
+    animation: none;
+  }
+
+  .jackpot rect + rect {
+    stroke-dashoffset: 11;
   }
 }

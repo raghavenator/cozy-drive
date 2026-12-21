@@ -1,10 +1,13 @@
 import type { Object3D, Scene } from 'three';
+import { raceConfig } from '../config/race';
+import { settings } from '../core/settings';
 import { TyreSpray } from '../effects/TyreSpray';
 import { TyreTracks } from '../effects/TyreTracks';
 import { type Command, isEmpty, summarise } from '../talk/commands';
 import { RACE_EXAMPLES, START_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
+import { JACKPOT } from '../ui/jackpot';
 import { TalkBox } from '../ui/TalkBox';
 import { rivalOf, vehicles } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
@@ -14,6 +17,8 @@ import { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Ground } from '../world/Ground';
 import { Race, raceCar, type Racer } from './Race';
 import { RaceStrip } from './RaceStrip';
+import trained from './rival.json';
+import { type Choice, Rival } from './RivalBrain';
 
 export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nextCamera' | 'tactic'> {
   scene: Scene;
@@ -22,6 +27,9 @@ export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nex
   car: VehiclePhysics;
   model(): VehicleModel;
 }
+
+/** What the rival calls out as it makes a move. */
+const CALLS: Record<Exclude<Choice, 'wait'>, string> = { boost: 'Boosting!', overtake: 'Coming past!', block: "You're not getting past me." };
 
 const HINTS = ['Go fast', 'Slow down a bit'];
 
@@ -39,6 +47,8 @@ export class RaceMode {
   private readonly row = document.createElement('div');
   /** The car the camera stays with, or null to frame both. */
   private watching: number | null = null;
+  /** Makes the second car's moves, unless the player commands both. */
+  private mind: Rival | null = null;
   /** Races started so far, so an answer that arrives late is dropped. */
   private round = 0;
 
@@ -58,7 +68,7 @@ export class RaceMode {
       this.heads.push(head);
       return box;
     });
-    this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[1 - i].focus()));
+    this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.mind ? i : 1 - i].focus()));
     // One download serves both cars, so one box is enough to report it.
     brain.watch(() => this.boxes[0].note(brain.note));
   }
@@ -80,7 +90,13 @@ export class RaceMode {
     this.spray.clear();
     this.tracks.clear();
     const { terrain } = world();
+    const level = settings.rival;
+    const second = this.race.racers[1];
+    this.mind = level === 'you' ? null : new Rival(trained[level]);
+    second.self = this.mind !== null;
     this.race.start(terrain, z);
+    if (level !== 'you') second.pilot.cruise = raceConfig.rivalPace[level];
+    this.boxes[1].setListening(!this.mind);
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
     this.strip.start(this.race);
@@ -88,6 +104,7 @@ export class RaceMode {
     // Each car's box and dot wear its paint.
     this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
+    if (this.mind) this.say(second, `${this.rival.name} here. ${level === 'hard' ? 'I race flat out, so ask your car to go faster!' : 'I make my own moves. Ready when you are!'}`);
     for (const box of this.boxes) box.offer(START_EXAMPLES, START_EXAMPLES.length, true);
   }
 
@@ -101,6 +118,10 @@ export class RaceMode {
 
   step(dt: number): void {
     const world = this.hooks.world();
+    if (this.mind) {
+      const move = this.mind.step(this.race, this.race.racers[1], world.terrain);
+      if (move !== 'wait') this.say(this.race.racers[1], CALLS[move]);
+    }
     this.race.step(dt, world.terrain, (car) => {
       world.forEachSolid(car.position.x, car.position.z, (solid) => car.pushFrom(solid.x, solid.z, solid.radius));
     });
@@ -185,7 +206,13 @@ export class RaceMode {
   private prepare(racer: Racer, command: Command, reply: string): string {
     if (!this.race.prepare(racer, command, this.hooks.world().terrain)) return "That won't get me to the finish. How should I race?";
     if (!racer.ready) return `${reply} And how should I race?`;
-    if (!this.race.waiting) for (const box of this.boxes) box.offer(RACE_EXAMPLES);
+    if (!this.race.waiting) {
+      // Let the lights round a tapped suggestion finish first. The countdown leaves time for that.
+      const { round } = this;
+      setTimeout(() => {
+        if (round === this.round) for (const box of this.boxes) box.offer(RACE_EXAMPLES);
+      }, JACKPOT);
+    }
     return `${reply} I'm ready!`;
   }
 

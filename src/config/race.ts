@@ -26,6 +26,8 @@ export const raceConfig = {
   level: 3,
   /** Metres from the landmark that count as finished. */
   finish: 16,
+  /** How fast the rival cruises. The player can ask for anything from 4 to 23. */
+  rivalPace: { easy: 17, hard: 23 },
   /** Seconds the second car gets to finish after the first. */
   graceTime: 15,
 };

@@ -43,7 +43,8 @@ export class RaceStrip {
 
   private ask({ racers }: Race): string {
     const left = racers.filter((racer) => !racer.ready);
-    return left.length > 1 ? 'Tell both cars how to race' : `Now tell ${left[0].car.config.name} how to race`;
+    if (left.length > 1) return 'Tell both cars how to race';
+    return `${racers.some((racer) => racer.self) ? 'Tell' : 'Now tell'} ${left[0].car.config.name} how to race`;
   }
 
   /** `boxes` is where the message boxes end, in pixels from the top. On phones the big text goes below them. */

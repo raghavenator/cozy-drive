@@ -1,4 +1,5 @@
 import { type Command, isEmpty, NOTHING, phrase } from '../talk/commands';
+import { jackpot } from './jackpot';
 import { onTap } from './onTap';
 
 const YES = /^(yes|yeah|yep|yup|y|correct|exactly)\b[\s!.]*$/i;
@@ -96,7 +97,11 @@ export class TalkBox {
       button.type = 'button';
       button.textContent = i < real.length ? phrase(real[i]) : 'Something else';
       button.addEventListener('mousedown', (e) => e.preventDefault());
-      onTap(button, answer);
+      onTap(button, () => {
+        // No prize for "Something else".
+        if (i < real.length) jackpot(button);
+        answer();
+      });
       return button;
     }));
     this.root.classList.add('asking');
@@ -120,11 +125,17 @@ export class TalkBox {
       // Leaves the text box focused, or a phone's keyboard closed.
       button.addEventListener('mousedown', (e) => e.preventDefault());
       onTap(button, () => {
+        jackpot(button);
         this.onSend(button.textContent!);
         if (count < messages.length) button.textContent = messages[next++ % messages.length];
       });
       return button;
     }));
+  }
+
+  /** False leaves only the car's own words: nothing to type or tap. */
+  setListening(on: boolean): void {
+    this.root.classList.toggle('quiet', !on);
   }
 
   /** Where the box ends, in pixels from the top of the screen. */

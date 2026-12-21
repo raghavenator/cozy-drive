@@ -73,8 +73,12 @@ about 7: both wrong ones, and 5 it already had right.
 
 ![Two cars racing](images/race.jpg)
 
-Two cars with the same engine and one model reading for both. Each has its own message box and can boost, overtake or
-block. The race does not start until both cars have been told how to race, by typing or by tapping an example.
+Two cars with the same engine, which can boost, overtake or block. You command yours by typing or tapping, and the race
+does not start until you have. The other car is a rival that makes its own moves, or yours to command as well.
+
+The rival is a second, much smaller model: 232 numbers that learned by racing 34,560 times, with nobody telling it which
+moves are good. It worked out that boosts are best saved for the end. In new races at equal speed it beat the best
+hand-written driver 41 times out of 60. [How it learned, and all the results](../training/rival/README.md).
 
 ## Decisions worth explaining
 
@@ -86,6 +90,8 @@ block. The race does not start until both cars have been told how to race, by ty
   dropped.
 - **A way out when it fails.** If the model cannot download, the game uses word matching and says so.
 - **Asking instead of guessing.** The limit trades caught mistakes against needless questions, so it was measured, not guessed.
+- **Two ways of learning.** Reading sentences has right answers, so that model learned from examples. Racing has none, only
+  winners, so the rival learned by trying.
 - **Cutting a feature.** Races first had slippery bends that made fast cars slide. It felt fake in play, so it was removed.
 
 ## Built with Claude Code

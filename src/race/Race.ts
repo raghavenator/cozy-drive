@@ -24,6 +24,8 @@ export interface Racer {
   readonly pilot: Autopilot;
   /** It has been told how to race. */
   ready: boolean;
+  /** It decides for itself, so nobody has to tell it anything. */
+  self: boolean;
   /** Seconds it took, once finished. */
   time: number | null;
   boosts: number;
@@ -52,7 +54,7 @@ export class Race {
   constructor(cars: [VehiclePhysics, VehiclePhysics]) {
     const enter = (car: VehiclePhysics): Racer => {
       const racer: Racer = {
-        car, input: new DriveInput(), ready: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
+        car, input: new DriveInput(), ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
         pilot: new Autopilot(() => {}),
       };
       return racer;
@@ -67,7 +69,7 @@ export class Race {
     const yaw = Math.atan2(route.xAt(z + 4) - route.xAt(z), 4);
     this.racers.forEach((racer, i) => {
       const { car, input, pilot } = racer;
-      racer.ready = false;
+      racer.ready = racer.self;
       racer.time = null;
       input.clear();
       pilot.reset(terrain);
