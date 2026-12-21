@@ -1,7 +1,9 @@
 import { settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
+import { rivalOf } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
 import { environmentArt, vehicleArt } from './cardArt';
+import { icons } from './icons';
 
 export interface TitleHooks {
   environments: EnvironmentConfig[];
@@ -12,49 +14,55 @@ export interface TitleHooks {
   onDrive(): void;
 }
 
-/** First screen: pick a place and a car, with both shown live behind it. */
+type Mode = 'single' | 'ai';
+/** What to do in AI mode, named after the setting each one turns on. */
+type AiDrive = 'talk' | 'race';
+
+const TAGLINES: Record<Mode, string> = {
+  single: 'Nowhere to be. Take the long way.',
+  ai: 'You type, the AI drives.',
+};
+
+/** First screen: pick a mode, a place and a car, with the last two shown live behind it. */
 export class TitleScreen {
   private readonly root = document.createElement('section');
   private readonly drive: HTMLButtonElement;
+  private vehicle: VehicleConfig | null = null;
+  /** Remembered while the player looks at the other mode. */
+  private aiDrive: AiDrive = settings.race ? 'race' : 'talk';
 
-  constructor(parent: HTMLElement, hooks: TitleHooks) {
+  constructor(parent: HTMLElement, private readonly hooks: TitleHooks) {
     this.root.className = 'title';
     this.root.setAttribute('aria-label', 'Cozy Drive');
     this.root.innerHTML = `
       <div class="title-panel">
-        <header><h1>Cozy Drive</h1><p>Nowhere to be. Take the long way.</p></header>
+        <header><h1>Cozy Drive</h1><p></p></header>
+        <div class="modes" role="group" aria-label="Mode">
+          <button data-mode="single">${icons.wheel}Single player</button>
+          <button data-mode="ai">${icons.ai}AI mode</button>
+        </div>
+        <div class="ai-drives" role="group" aria-label="Kind of drive">
+          <button class="card" data-ai="talk"><b>Single drive</b><small>Tell one car where to go</small></button>
+          <button class="card" data-ai="race"><b>AI race</b><small>Two AI cars, you command both</small></button>
+        </div>
         <h2>Where to?</h2>
         <div class="cards places">${hooks.environments.map((e) => `
           <button class="card" data-env="${e.id}">${environmentArt(e)}<b>${e.name}</b><small>${e.tagline}</small></button>`).join('')}</div>
-        <h2>Which car?</h2>
+        <h2 data-car-heading></h2>
         <div class="cards cars">${hooks.vehicles.map((v) => `
           <button class="card" data-vehicle="${v.id}">${vehicleArt(v)}<b>${v.name}</b><small>${v.tagline}</small></button>`).join('')}</div>
         <footer>
           <button class="drive">Drive</button>
-          <label><input type="checkbox" data-check="dayNight">Day and night</label>
-          <label data-rain><input type="checkbox" data-check="rain">Soft rain</label>
-          <label><input type="checkbox" data-check="talk">Talk to the car</label>
-          <label><input type="checkbox" data-check="race">AI race mode</label>
         </footer>
       </div>`;
     parent.append(this.root);
     this.drive = this.root.querySelector('.drive')!;
     this.root.addEventListener('click', (e) => {
-      const card = (e.target as HTMLElement).closest<HTMLElement>('.card');
+      const card = (e.target as HTMLElement).closest<HTMLElement>('.card, [data-mode]');
+      if (card?.dataset.mode) this.choose(card.dataset.mode as Mode);
+      if (card?.dataset.ai) this.choose('ai', card.dataset.ai as AiDrive);
       if (card?.dataset.env) hooks.onEnvironment(hooks.environments.find((v) => v.id === card.dataset.env)!);
       if (card?.dataset.vehicle) hooks.onVehicle(hooks.vehicles.find((v) => v.id === card.dataset.vehicle)!);
-    });
-    this.root.addEventListener('change', (e) => {
-      const input = e.target as HTMLInputElement;
-      const { check } = input.dataset;
-      settings[check as 'rain'] = input.checked;
-      // Two ways of driving by typing, so only one at a time.
-      const other = check === 'race' ? 'talk' : check === 'talk' ? 'race' : null;
-      if (other && input.checked) {
-        settings[other] = false;
-        this.root.querySelector<HTMLInputElement>(`[data-check=${other}]`)!.checked = false;
-      }
-      hooks.onSettings();
     });
     this.drive.addEventListener('click', () => hooks.onDrive());
   }
@@ -66,14 +74,34 @@ export class TitleScreen {
     else (document.activeElement as HTMLElement | null)?.blur();
   }
 
+  private choose(mode: Mode, aiDrive = this.aiDrive): void {
+    this.aiDrive = aiDrive;
+    settings.talk = mode === 'ai' && aiDrive === 'talk';
+    settings.race = mode === 'ai' && aiDrive === 'race';
+    this.hooks.onSettings();
+    this.showMode();
+  }
+
   refresh(env: EnvironmentConfig, vehicle: VehicleConfig): void {
-    for (const card of this.root.querySelectorAll<HTMLElement>('.card')) {
+    this.vehicle = vehicle;
+    for (const card of this.root.querySelectorAll<HTMLElement>('[data-env], [data-vehicle]')) {
       const on = card.dataset.env === env.id || card.dataset.vehicle === vehicle.id;
       card.setAttribute('aria-pressed', String(on));
     }
-    for (const input of this.root.querySelectorAll<HTMLInputElement>('[data-check]')) {
-      input.checked = settings[input.dataset.check as 'rain'];
+    this.showMode();
+  }
+
+  private showMode(): void {
+    const mode: Mode = settings.talk || settings.race ? 'ai' : 'single';
+    this.root.classList.toggle('ai', mode === 'ai');
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-mode], [data-ai]')) {
+      const { mode: own, ai } = button.dataset;
+      button.setAttribute('aria-pressed', String(own ? own === mode : ai === this.aiDrive));
     }
-    this.root.querySelector<HTMLElement>('[data-rain]')!.hidden = !env.canRain;
+    this.root.querySelector('header p')!.textContent = TAGLINES[mode];
+    this.root.querySelector('[data-car-heading]')!.textContent = settings.race && this.vehicle
+      ? `Which car? It races ${rivalOf(this.vehicle).name}`
+      : 'Which car?';
+    this.drive.textContent = settings.race ? 'Race' : 'Drive';
   }
 }

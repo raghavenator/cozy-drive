@@ -22,6 +22,8 @@ export const icons = {
   play: line('0 0 24 24', '<path d="M8 5.500v13l10.5-6.500Z" fill="currentColor"/>'),
   flag: line('0 0 24 24', '<path d="M6 20.500v-16M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0"/>'),
   home: line('0 0 24 24', '<path d="M4 11.5 12 5l8 6.500M6.5 10v9h11v-9"/>'),
+  /** A speech bubble with a spark. */
+  ai: line('0 0 24 24', '<path d="M4 5.500h16v11h-9l-4.500 3.500v-3.500H4Z"/><path d="M12 7.800l1 2.200 2.200 1-2.200 1-1 2.200-1-2.200-2.200-1 2.200-1Z" fill="currentColor" stroke-width="1"/>'),
   view: line('0 0 24 24', '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>'),
   photo: line('0 0 24 24', '<path d="M4 8h3.500L9 5.500h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.3"/>'),
   reset: line('0 0 24 24', '<path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M4.5 4.500v4h4"/>'),

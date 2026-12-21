@@ -525,11 +525,29 @@ body {
 }
 
 .title {
+  /* AI mode swaps these. */
+  --panel-from: rgba(46, 36, 36, 0.82);
+  --panel-to: rgba(46, 36, 36, 0.66);
+  --panel-solid: #3a2f2e;
+  --picked: #ffe2a6;
+  --picked-ink: #4a3527;
+  --action: #ffcf74;
+  --action-hover: #ffe0a0;
   position: absolute;
   inset: 0;
   display: flex;
   opacity: 0;
   transition: opacity 0.5s ease;
+}
+
+.title.ai {
+  --panel-from: rgba(20, 24, 62, 0.9);
+  --panel-to: rgba(52, 32, 100, 0.74);
+  --panel-solid: #211f4e;
+  --picked: #b5f0ee;
+  --picked-ink: #16244a;
+  --action: #6fe0df;
+  --action-hover: #a5f1ee;
 }
 
 .title.shown {
@@ -546,7 +564,7 @@ body {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 246, 230, 0.35) transparent;
   overflow-y: auto;
-  background: linear-gradient(90deg, rgba(46, 36, 36, 0.82), rgba(46, 36, 36, 0.66));
+  background: linear-gradient(90deg, var(--panel-from), var(--panel-to));
   border-radius: 0 36px 36px 0;
 }
 
@@ -629,9 +647,64 @@ body {
   background: rgba(255, 246, 230, 0.24);
 }
 
-.card[aria-pressed='true'] {
-  background: #ffe2a6;
-  color: #4a3527;
+.card[aria-pressed='true'],
+.modes button[aria-pressed='true'] {
+  background: var(--picked);
+  color: var(--picked-ink);
+}
+
+.modes {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: clamp(8px, 1.6vh, 18px);
+  padding: 5px;
+  border-radius: 20px;
+  background: rgba(255, 246, 230, 0.13);
+}
+
+.modes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.modes button[aria-pressed='false']:hover {
+  background: rgba(255, 246, 230, 0.12);
+}
+
+.modes .icon {
+  width: 21px;
+  height: 21px;
+}
+
+/* Only AI mode has more than one kind of drive. */
+.ai-drives {
+  display: none;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.title.ai .ai-drives {
+  display: grid;
+}
+
+.ai-drives .card {
+  padding: 9px 7px 10px;
 }
 
 .title footer {
@@ -646,8 +719,8 @@ body {
   padding: 13px 44px 14px;
   border: 0;
   border-radius: 22px;
-  background: #ffcf74;
-  color: #4a3527;
+  background: var(--action);
+  color: var(--picked-ink);
   font: inherit;
   font-size: 20px;
   font-weight: 800;
@@ -655,26 +728,20 @@ body {
 }
 
 .title .drive:hover {
-  background: #ffe0a0;
-}
-
-.title label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.title input {
-  width: 20px;
-  height: 20px;
-  accent-color: #ffd98a;
+  background: var(--action-hover);
 }
 
 .title :focus-visible {
   outline: 3px solid var(--cream);
   outline-offset: 2px;
+}
+
+/* Short windows: names say enough once there is more to choose. */
+@media (max-height: 800px) {
+  .title header p,
+  .title.ai .places small {
+    display: none;
+  }
 }
 
 /* Tall or narrow windows: the car above, the choices below. */
@@ -1340,7 +1407,7 @@ body:not(.touch) .touch-only {
   .title-panel {
     max-height: 70%;
     padding: 14px 14px 0;
-    background: rgba(46, 36, 36, 0.8);
+    background: var(--panel-from);
   }
 
   .title header p {
@@ -1381,7 +1448,7 @@ body:not(.touch) .touch-only {
     gap: 8px 18px;
     margin: 10px -14px 0;
     padding: 8px 14px calc(12px + var(--safe-b));
-    background: #3a2f2e;
+    background: var(--panel-solid);
   }
 
   .title .drive {
@@ -1481,7 +1548,7 @@ body:not(.touch) .touch-only {
     bottom: 0;
     margin: 6px -16px 0;
     padding: 8px 16px calc(8px + var(--safe-b));
-    background: #3a2f2e;
+    background: var(--panel-solid);
   }
 
   .title .drive {
@@ -1511,5 +1578,23 @@ body:not(.touch) .touch-only {
 @media (max-height: 480px) {
   .race-boxes .heard {
     display: none;
+  }
+}
+
+/* Phones: names only, so make them easy to hit. */
+@media (max-width: 560px), (max-height: 500px) and (orientation: landscape) {
+  .modes,
+  .ai-drives {
+    margin-top: 8px;
+  }
+
+  .ai-drives .card {
+    padding: 11px 6px;
+    border-radius: 15px;
+    text-align: center;
+  }
+
+  .ai-drives .card b {
+    font-size: 14.5px;
   }
 }

@@ -5,9 +5,9 @@ this game and runs in the player's own browser. There is no server, no API key a
 
 ![Typing to the car](images/talk.jpg)
 
-Try it by ticking **Talk to the car** or **AI race mode** on the title screen. The first time, the browser downloads
-about 23 MB for the model and 15 MB for the engine that runs it (about 4 MB compressed). Players who leave both modes off
-download neither.
+Try it by picking **AI mode** on the title screen, then a single drive or an AI race. The first time, the browser downloads
+about 23 MB for the model and 15 MB for the engine that runs it (about 4 MB compressed). Single player
+downloads neither.
 
 ## How it works
 
@@ -51,7 +51,7 @@ What these numbers do not show:
 - The check sentences come from the same author as the training ones, so real players will be harder to understand.
 - Speed on phones has not been measured.
 
-## AI race mode
+## AI race
 
 ![Two cars racing](images/race.jpg)
 

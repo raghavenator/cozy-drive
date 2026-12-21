@@ -6,7 +6,7 @@ import { RACE_EXAMPLES, START_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
 import { TalkBox } from '../ui/TalkBox';
-import { vehicles } from '../vehicle';
+import { rivalOf, vehicles } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
 import type { VehicleModel } from '../vehicle/VehicleModel';
 import { VehicleModel as Model } from '../vehicle/VehicleModel';
@@ -67,7 +67,7 @@ export class RaceMode {
   start(vehicle: VehicleConfig, z: number, headlights: boolean): void {
     const { car, scene, world } = this.hooks;
     this.round++;
-    const rival = vehicles[(vehicles.indexOf(vehicle) + 1) % vehicles.length];
+    const rival = rivalOf(vehicle);
     if (rival !== this.rival) {
       this.rival = rival;
       this.rivalModel.dispose();
