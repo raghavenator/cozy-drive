@@ -56,7 +56,7 @@ What these numbers do not show:
 ![Two cars racing](images/race.jpg)
 
 Two cars with the same engine and one model reading for both. Each has its own message box and can boost, overtake or
-block.
+block. The race does not start until both cars have been told how to race, by typing or by tapping an example.
 
 ## Decisions worth explaining
 

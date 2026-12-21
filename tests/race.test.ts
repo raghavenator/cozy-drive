@@ -4,6 +4,7 @@ import { CameraRig } from '../src/camera/CameraRig';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
+import { NOTHING } from '../src/talk/commands';
 import { vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
 import { Terrain } from '../src/world/Terrain';
@@ -17,7 +18,9 @@ describe.each(environments.map((env) => [env.id, env] as const))('race in %s', (
     const cars = [a, b].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
     const race = new Race([cars[0], cars[1]]);
     race.start(terrain);
-    for (const { pilot } of race.racers) {
+    for (const racer of race.racers) {
+      const { pilot } = racer;
+      race.prepare(racer, { ...NOTHING, speed: 'fast' }, terrain);
       pilot.setSpeed('fast');
       pilot.setSpeed('faster');
     }
@@ -132,4 +135,52 @@ it('lets the camera stay with either car, or frame both while they are close', (
   expect(alone).toBeLessThan(toFront);
   const [far] = watch([back, at(400)], true);
   expect(far).toBeLessThan(30);
+});
+
+describe('the start of a race', () => {
+  const terrain = new Terrain(environments[0], environments[0].trail.seed);
+  const setUp = () => {
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    race.start(terrain);
+    const run = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) race.step(DT, terrain, () => {});
+    };
+    return { race, run, one: race.racers[0], two: race.racers[1] };
+  };
+
+  it('waits until both cars know how to race, then counts down', () => {
+    const { race, run, one, two } = setUp();
+    const from = two.car.position.z;
+    run(8);
+    race.prepare(one, { ...NOTHING, speed: 'fast' }, terrain);
+    run(8);
+    expect(race.waiting).toBe(true);
+    expect(race.clock).toBeLessThan(0);
+    race.prepare(two, { ...NOTHING, tactic: 'overtake' }, terrain);
+    expect(race.waiting).toBe(false);
+    run(2.5);
+    expect(Math.abs(two.car.position.z - from)).toBeLessThan(0.5);
+    run(4);
+    expect(two.car.position.z - from).toBeGreaterThan(5);
+  });
+
+  it('does not count lights, or stopping, as a way to race', () => {
+    const { race, one } = setUp();
+    race.prepare(one, { ...NOTHING, headlights: 'on' }, terrain);
+    expect(one.ready).toBe(false);
+    one.pilot.mode = 'parked';
+    expect(race.prepare(one, { ...NOTHING, drive: 'stop' }, terrain)).toBe(false);
+    expect([one.ready, one.pilot.mode]).toEqual([false, 'driving']);
+  });
+
+  it('saves a boost for the start, and takes only one', () => {
+    const { race, run, one, two } = setUp();
+    race.use('boost', one, terrain);
+    race.use('boost', one, terrain);
+    expect(one.boosts).toBe(1);
+    run(8);
+    for (const racer of [one, two]) race.prepare(racer, { ...NOTHING, drive: 'go' }, terrain);
+    run(6);
+    expect(one.car.position.z - two.car.position.z).toBeGreaterThan(3);
+  });
 });

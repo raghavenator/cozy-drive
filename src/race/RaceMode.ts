@@ -1,8 +1,8 @@
 import type { Object3D, Scene } from 'three';
 import { TyreSpray } from '../effects/TyreSpray';
 import { TyreTracks } from '../effects/TyreTracks';
-import { summarise } from '../talk/commands';
-import { RACE_EXAMPLES } from '../talk/examples';
+import { type Command, summarise } from '../talk/commands';
+import { RACE_EXAMPLES, START_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
 import { TalkBox } from '../ui/TalkBox';
@@ -55,7 +55,6 @@ export class RaceMode {
       const head = document.createElement('header');
       box.prepend(head);
       box.setPlaceholder(HINTS[i]);
-      box.offer(RACE_EXAMPLES);
       this.heads.push(head);
       return box;
     });
@@ -88,7 +87,8 @@ export class RaceMode {
     this.showWatching();
     // Each car's box and dot wear its paint.
     this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
-    for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. Ready when you are.`);
+    for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
+    for (const box of this.boxes) box.offer(START_EXAMPLES, START_EXAMPLES.length, true);
   }
 
   /** Take the second car away again. */
@@ -113,12 +113,12 @@ export class RaceMode {
       this.tracks.update(this.rivalCar, time);
     }
     this.spray.update(this.rivalCar, moving ? dt : 0, pixelHeight, light);
-    this.strip.update(this.race, this.hooks.world().terrain.goal.z);
+    this.strip.update(this.race, this.hooks.world().terrain.goal.z, this.bottom);
     const { leader, clock } = this.race;
     this.race.racers.forEach((racer, i) => {
       const { car, time: done } = racer;
       const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : racer === leader ? '1st' : '2nd';
-      const speed = `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
+      const speed = clock < 0 ? (racer.ready ? 'ready' : 'waiting for you') : `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
       const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
       const text = [car.config.name, place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
       if (this.heads[i].textContent !== text) this.heads[i].textContent = text;
@@ -181,6 +181,14 @@ export class RaceMode {
     this.boxes[this.race.racers.indexOf(racer)].say(text, heard, understood);
   }
 
+  /** Before the start: check that the car knows how to race, and get going once both do. */
+  private prepare(racer: Racer, command: Command, reply: string): string {
+    if (!this.race.prepare(racer, command, this.hooks.world().terrain)) return "That won't get me to the finish. How should I race?";
+    if (!racer.ready) return `${reply} And how should I race?`;
+    if (!this.race.waiting) for (const box of this.boxes) box.offer(RACE_EXAMPLES);
+    return `${reply} I'm ready!`;
+  }
+
   private async hear(i: number, text: string): Promise<void> {
     const { round } = this;
     const command = await this.brain.read(text);
@@ -202,6 +210,6 @@ export class RaceMode {
       },
       tactic: (tactic) => this.race.use(tactic, racer, this.hooks.world().terrain),
     });
-    this.say(racer, reply, text, summarise(command));
+    this.say(racer, this.race.waiting ? this.prepare(racer, command, reply) : reply, text, summarise(command));
   }
 }

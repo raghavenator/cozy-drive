@@ -72,8 +72,10 @@ export class TalkBox {
     }
   }
 
-  /** Offer messages to tap, `count` at a time. A used one is swapped for the next in line. */
-  offer(messages: readonly string[], count = messages.length): void {
+  /** Offer messages to tap, `count` at a time. A used one is swapped for the next in line. `wrap` shows them all where there is room. */
+  offer(messages: readonly string[], count = messages.length, wrap = false): void {
+    this.examples.classList.toggle('wrap', wrap);
+    this.examples.scrollLeft = 0;
     let next = count;
     this.examples.replaceChildren(...messages.slice(0, count).map((message) => {
       const button = document.createElement('button');

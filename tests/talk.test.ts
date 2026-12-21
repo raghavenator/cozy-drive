@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { environments } from '../src/environments';
 import { Autopilot } from '../src/talk/Autopilot';
 import { type Command, type Destination, NOTHING, summarise } from '../src/talk/commands';
-import { RACE_EXAMPLES, TALK_EXAMPLES } from '../src/talk/examples';
+import { RACE_EXAMPLES, START_EXAMPLES, TALK_EXAMPLES } from '../src/talk/examples';
 import { viewpoints } from '../src/talk/viewpoints';
 import { wordMatcher } from '../src/talk/wordMatcher';
 import { vehicles } from '../src/vehicle';
@@ -32,7 +32,7 @@ describe('word matching', () => {
   });
 
   it('knows every example the player can tap', async () => {
-    for (const text of [...TALK_EXAMPLES, ...RACE_EXAMPLES]) expect(await wordMatcher.read(text), text).not.toBeNull();
+    for (const text of [...TALK_EXAMPLES, ...RACE_EXAMPLES, ...START_EXAMPLES]) expect(await wordMatcher.read(text), text).not.toBeNull();
   });
 
   it('describes a command in plain words', () => {

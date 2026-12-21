@@ -41,12 +41,21 @@ export class RaceStrip {
     this.big.classList.toggle('shown', visible);
   }
 
-  update(race: Race, length: number): void {
+  private ask({ racers }: Race): string {
+    const left = racers.filter((racer) => !racer.ready);
+    return left.length > 1 ? 'Tell both cars how to race' : `Now tell ${left[0].car.config.name} how to race`;
+  }
+
+  /** `boxes` is where the message boxes end, in pixels from the top. On phones the big text goes below them. */
+  update(race: Race, length: number, boxes: number): void {
+    this.big.style.setProperty('--boxes', `${Math.round(boxes)}px`);
     race.racers.forEach(({ car }, i) => {
       this.dots[i].style.left = `${Math.min(Math.max(car.position.z / length, 0), 1) * 100}%`;
     });
     const left = -race.clock;
-    const text = left > 3 ? 'Get ready' : left > 0 ? String(Math.ceil(left)) : left > -1.2 ? 'Go!' : '';
-    if (text !== this.shown) this.big.textContent = this.shown = text;
+    const text = race.waiting ? this.ask(race) : left > 0 ? String(Math.ceil(left)) : left > -1.2 ? 'Go!' : '';
+    if (text === this.shown) return;
+    this.big.textContent = this.shown = text;
+    this.big.classList.toggle('asking', race.waiting);
   }
 }

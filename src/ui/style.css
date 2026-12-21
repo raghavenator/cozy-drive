@@ -1074,6 +1074,14 @@ body:not(.touch) .touch-only {
   scrollbar-width: none;
 }
 
+.talk .examples.wrap {
+  flex-wrap: wrap;
+}
+
+.touch .talk .examples.wrap {
+  flex-wrap: nowrap;
+}
+
 .talk .examples button {
   flex: none;
   padding: 8px 12px;
@@ -1226,6 +1234,20 @@ body:not(.touch) .touch-only {
   text-align: center;
   text-shadow: 0 3px 18px rgba(40, 28, 24, 0.7);
   opacity: 0;
+}
+
+.race-count.asking {
+  font-size: 30px;
+}
+
+.touch .race-count {
+  top: calc(var(--boxes) + 6px);
+  font-size: 52px;
+  line-height: 1.1;
+}
+
+.touch .race-count.asking {
+  font-size: 22px;
 }
 
 .racing #hud .hud-hints,

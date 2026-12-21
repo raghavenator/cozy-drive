@@ -1,7 +1,7 @@
 /** "AI race mode". Speeds are in m/s, distances in metres. */
 export const raceConfig = {
-  /** Seconds before the start, the last three of them counted out loud. */
-  countdown: 6,
+  /** Seconds counted down, once both cars know how to race. */
+  countdown: 3,
   /** How far each car keeps from the middle of the trail. */
   lane: 1.7,
   /** Every car races with this engine, so the driver matters more than the car. */
