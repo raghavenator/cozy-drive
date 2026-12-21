@@ -34,6 +34,7 @@ export class TitleScreen {
           <label><input type="checkbox" data-check="dayNight">Day and night</label>
           <label data-rain><input type="checkbox" data-check="rain">Soft rain</label>
           <label><input type="checkbox" data-check="talk">Talk to the car</label>
+          <label><input type="checkbox" data-check="race">AI race mode</label>
         </footer>
       </div>`;
     parent.append(this.root);
@@ -45,7 +46,14 @@ export class TitleScreen {
     });
     this.root.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
-      settings[input.dataset.check as 'rain'] = input.checked;
+      const { check } = input.dataset;
+      settings[check as 'rain'] = input.checked;
+      // Two ways of driving by typing, so only one at a time.
+      const other = check === 'race' ? 'talk' : check === 'talk' ? 'race' : null;
+      if (other && input.checked) {
+        settings[other] = false;
+        this.root.querySelector<HTMLInputElement>(`[data-check=${other}]`)!.checked = false;
+      }
       hooks.onSettings();
     });
     this.drive.addEventListener('click', () => hooks.onDrive());

@@ -26,6 +26,19 @@ export const cameraConfig = {
     tilt: 0.55,
     smoothing: 14,
   },
+  /** AI race mode: behind both cars, pulling back as they spread out. */
+  race: {
+    distance: 17,
+    height: 6.5,
+    /** Extra distance and height for each metre between the cars. */
+    distancePerGap: 0.8,
+    heightPerGap: 0.36,
+    /** From this gap to the next, the camera lets go of the car behind and follows the leader. */
+    gapFrom: 32,
+    gapTo: 55,
+    follow: 3,
+    fov: 48,
+  },
   /** The slow orbit after arriving. */
   arrival: {
     radius: 46,

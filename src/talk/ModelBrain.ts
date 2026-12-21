@@ -4,11 +4,30 @@ import type { FromWorker, ToWorker } from './modelWorker';
 /** The trained model, running in a background worker. Falls back to `backup` while loading or if it breaks. */
 export class ModelBrain implements Brain {
   state: 'waiting' | 'loading' | 'ready' | 'failed' = 'waiting';
+  /** Percent downloaded. */
+  private progress = 0;
+  private readonly watchers: (() => void)[] = [];
   private worker: Worker | null = null;
   private nextId = 0;
   private readonly waiting = new Map<number, { text: string; answer(command: Command | null | Promise<Command | null>): void }>();
 
-  constructor(private readonly backup: Brain, private readonly onChange: (progress: number) => void) {}
+  constructor(private readonly backup: Brain) {}
+
+  /** Runs `onChange` whenever the state or the download progress changes. */
+  watch(onChange: () => void): void {
+    this.watchers.push(onChange);
+  }
+
+  /** What to tell the player about the state of the model. */
+  get note(): string {
+    if (this.state === 'loading') return `Learning English, ${this.progress}%. You can already use simple words.`;
+    return this.state === 'failed' ? 'The language model could not load, so simple words work best.' : '';
+  }
+
+  private onChange(progress: number): void {
+    this.progress = progress;
+    for (const watcher of this.watchers) watcher();
+  }
 
   get name(): string {
     return this.state === 'ready' ? 'trained model' : this.backup.name;

@@ -1,5 +1,7 @@
 import { autopilotConfig as c } from '../config/autopilot';
+import { raceConfig } from '../config/race';
 import { clamp, wrapAngle } from '../core/math';
+import type { Bend } from '../race/bends';
 import type { DriveKeys } from '../vehicle/DriveInput';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Terrain } from '../world/Terrain';
@@ -18,12 +20,19 @@ export class Autopilot {
   cruise = c.normal;
   /** Driving tail first. */
   backwards = false;
+  /** Metres to keep to the left of the trail's middle. */
+  lane = 0;
+  /** Racing: bends that make the car slide if it enters them too fast. */
+  bends: Bend[] = [];
+  /** Seconds left of such a slide. */
+  sliding = 0;
+  private bend: Bend | undefined;
   private targetZ = 0;
   private stuck = 0;
   private recovering = 0;
   private moves: Manoeuvre[] = [];
 
-  constructor(private readonly onArrive: (at: Destination) => void) {}
+  constructor(private readonly onArrive: (at: Destination) => void, private readonly onSlide: () => void = () => {}) {}
 
   reset(terrain: Terrain): void {
     this.mode = 'parked';
@@ -31,6 +40,8 @@ export class Autopilot {
     this.targetZ = terrain.goal.z;
     this.cruise = c.normal;
     this.backwards = false;
+    this.bend = undefined;
+    this.sliding = 0;
     this.moves = [];
     this.stuck = this.recovering = 0;
   }
@@ -115,7 +126,7 @@ export class Autopilot {
     // Aim at a point on the trail a little way ahead.
     const reach = c.lookAhead + Math.max(speed, 0) * c.lookAheadTime;
     const aimZ = z + clamp(toGo, -reach, reach);
-    const aimX = terrain.route.xAt(aimZ) + (terrain.climb?.lineAt(aimZ) ?? 0);
+    const aimX = terrain.route.xAt(aimZ) + (terrain.climb?.lineAt(aimZ) ?? 0) + this.laneAt(aimZ, terrain);
     const error = wrapAngle(Math.atan2(aimX - x, aimZ - z) - Math.atan2(car.forward.x * way, car.forward.z * way));
     const steer = clamp(-error * 3, -1, 1) * way;
 
@@ -125,8 +136,11 @@ export class Autopilot {
       return { pedal: -way, steer: -steer, handbrake: 0 };
     }
 
+    if (this.slides(car, terrain, dt)) return { pedal: 0, steer: this.bend!.side * Math.sign(car.forward.z), handbrake: 1 };
+
     // Ease off for bends, for turning round and for the last few metres.
-    const top = Math.min(this.cruise, terrain.climb ? c.climbLimit : Infinity, this.backwards ? c.reverseLimit : Infinity);
+    const pace = this.bends.length ? racePace(this.cruise, terrain) : this.cruise;
+    const top = Math.min(pace, terrain.climb ? c.climbLimit : Infinity, this.backwards ? c.reverseLimit : Infinity);
     const bend = Math.max(top * (1 - 1.1 * Math.min(Math.abs(error), 0.5)), 4);
     let want = Math.min(Math.abs(error) > 1.2 ? 5 : bend, Math.sqrt(5 * distance));
 
@@ -145,6 +159,33 @@ export class Autopilot {
     return { pedal: this.pedalFor(want, speed) * way, steer, handbrake: 0 };
   }
 
+  /** The next bend ahead, and how many seconds away it is, while the car is too fast for it. */
+  danger(car: VehiclePhysics, terrain: Terrain): number | null {
+    if (this.mode !== 'driving' || this.backwards || this.moves.length || car.forward.z < 0) return null;
+    const limit = racePace(raceConfig.bendSpeed, terrain);
+    if (Math.min(racePace(this.cruise, terrain), terrain.climb ? c.climbLimit : Infinity) <= limit) return null;
+    const next = this.bends.find((b) => b.from > car.position.z);
+    const away = next && (next.from - car.position.z) / Math.max(car.forwardSpeed, 1);
+    return away !== undefined && away < raceConfig.warnAhead ? away : null;
+  }
+
+  /** True while the car slides out of a bend it took too fast. A drift or turn on purpose is safe. */
+  private slides(car: VehiclePhysics, terrain: Terrain, dt: number): boolean {
+    if (this.sliding > 0) {
+      this.sliding -= dt;
+      return true;
+    }
+    const { z } = car.position;
+    const bend = this.bends.find((b) => z > b.from && z < b.to);
+    if (bend === this.bend) return false;
+    this.bend = bend;
+    const tooFast = car.forwardSpeed > racePace(raceConfig.bendSpeed, terrain);
+    if (!bend || !tooFast || this.moves.length) return false;
+    this.sliding = terrain.climb ? raceConfig.slideForClimb : raceConfig.slideFor;
+    this.onSlide();
+    return true;
+  }
+
   /** Move a turn or drift along. True once it is over. */
   private step(move: Manoeuvre, speed: number, error: number, dt: number): boolean {
     if (!move.drift) return (move.time += dt) > c.turnFor;
@@ -156,10 +197,24 @@ export class Autopilot {
 
   private pedalFor(want: number, speed: number): number {
     const short = want - speed;
+    // Racing cars brake hard, so "slow down" works in time for the bend.
+    if (this.bends.length && short < -0.3 && speed > 2) return Math.max(short * 0.5, -0.9);
     return short > 0 ? Math.min(short * 0.6, 1) : short < -1.5 && speed > 2 ? Math.max(short * 0.15, -0.6) : 0;
   }
 
-  private distance(car: VehiclePhysics, terrain: Terrain): number {
-    return Math.hypot(terrain.route.xAt(this.targetZ) - car.position.x, this.targetZ - car.position.z);
+  /** Boulders leave room for one car, so lanes close up beside them. */
+  private laneAt(z: number, terrain: Terrain): number {
+    let open = 1;
+    for (const b of terrain.climb?.boulders ?? []) open = Math.min(open, clamp((Math.abs(z - b.z) - 8) / 14, 0, 1));
+    return this.lane * open;
   }
+
+  private distance(car: VehiclePhysics, terrain: Terrain): number {
+    return Math.hypot(terrain.route.xAt(this.targetZ) + this.lane - car.position.x, this.targetZ - car.position.z);
+  }
+}
+
+/** On a rocky climb race speeds are squeezed under the limit, so "fast" and "slower" still differ. */
+function racePace(speed: number, terrain: Terrain): number {
+  return terrain.climb ? c.climbLimit * Math.sqrt(speed / c.fast) : speed;
 }

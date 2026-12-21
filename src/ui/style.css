@@ -1042,6 +1042,167 @@ body:not(.touch) .touch-only {
   display: none;
 }
 
+/* ---------- AI race mode ---------- */
+
+.race-boxes {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.race-boxes .talk,
+.touch .race-boxes .talk {
+  position: static;
+  flex: 1;
+  width: auto;
+  max-width: 440px;
+  min-width: 0;
+  margin: 0;
+  box-shadow: 0 0 0 3px transparent;
+  transition: opacity 0.4s ease, transform 0.4s ease, box-shadow 0.2s ease;
+}
+
+.race-boxes .talk.alert {
+  box-shadow: 0 0 0 3px #ff9d6b;
+}
+
+.race-boxes header {
+  margin: 0 6px 3px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-boxes header::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--car);
+}
+
+.race-strip {
+  position: absolute;
+  top: calc(20px + var(--safe-t, 0px));
+  left: 50%;
+  width: min(520px, calc(100% - 180px));
+  box-sizing: border-box;
+  padding: 14px 24px 8px;
+  border-radius: 20px;
+  background: var(--ink);
+  text-align: center;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.4s ease;
+}
+
+.race-strip.shown,
+.race-count.shown {
+  opacity: 1;
+}
+
+.race-strip div {
+  position: relative;
+  height: 6px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: rgba(255, 246, 230, 0.35);
+}
+
+.race-strip span {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: #ff9d6b;
+}
+
+.race-strip i {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid #3a2c26;
+  border-radius: 50%;
+  background: var(--car);
+}
+
+.race-strip small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.race-count {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  right: 0;
+  font-size: 72px;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 3px 18px rgba(40, 28, 24, 0.7);
+  opacity: 0;
+}
+
+.racing #hud .hud-hints,
+.racing #hud .hud-speed,
+.racing #hud .hud-compass,
+.racing .hud-message {
+  display: none;
+}
+
+/* Phones: a slim strip beside the menu button. */
+.touch .race-strip {
+  top: calc(22px + var(--safe-t));
+  padding: 12px 20px 11px;
+}
+
+.touch .race-strip div {
+  margin: 0;
+}
+
+.touch .race-strip small {
+  display: none;
+}
+
+/* Clear of a phone's keyboard, and one above the other when it is held upright. */
+.touch .race-boxes {
+  top: calc(66px + var(--safe-t));
+  bottom: auto;
+  left: calc(16px + var(--safe-l));
+  right: calc(16px + var(--safe-r));
+  align-items: flex-start;
+}
+
+@media (max-width: 640px) {
+  .race-boxes,
+  .touch .race-boxes {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .race-boxes .talk,
+  .touch .race-boxes .talk {
+    flex: none;
+    max-width: none;
+    padding: 9px 11px 11px;
+  }
+
+  .race-boxes p {
+    font-size: 15px;
+  }
+}
+
 /* At the top on touch screens, clear of the stick and the pop-up keyboard. */
 .touch .talk {
   top: calc(76px + var(--safe-t));
@@ -1232,5 +1393,12 @@ body:not(.touch) .touch-only {
   .arrival p {
     margin-bottom: 8px;
     font-size: 15px;
+  }
+}
+
+/* Phones on their side have no height to spare. */
+@media (max-height: 480px) {
+  .race-boxes small:not(.note) {
+    display: none;
   }
 }

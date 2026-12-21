@@ -18,6 +18,9 @@ export class CameraRig {
   private arrival: { center: Vector3; angle: number; ease: number; scale: number } | null = null;
   /** Slow beauty shot of the parked car behind the title screen. */
   title = false;
+  /** Both cars of a race, the leader first, and which way the trail runs. */
+  race: { cars: [Object3D, Object3D]; yaw: number } | null = null;
+  private readonly raceView = { gap: 0, x: 0, y: 0, z: 0, yaw: 0, fresh: true };
   private titleTime = 0;
   private orbit: OrbitControls | null = null;
   private yaw = 0;
@@ -69,6 +72,7 @@ export class CameraRig {
     this.forward.set(0, 0, 1).applyQuaternion(car.quaternion);
     this.yaw = Math.atan2(this.forward.x, this.forward.z);
     this.focusY = car.position.y;
+    this.raceView.fresh = true;
     this.pull = this.slope = 0;
     this.smoothRotation.copy(car.quaternion);
   }
@@ -107,6 +111,10 @@ export class CameraRig {
       this.placeArrival(this.arrival, dt);
       return;
     }
+    if (this.race) {
+      this.placeRace(this.race, dt);
+      return;
+    }
     // Keep both cameras warm so switching never swoops.
     this.trackChase(car, physics, dt);
     this.smoothRotation.slerp(car.quaternion, 1 - Math.exp(-cameraConfig.hood.smoothing * dt));
@@ -134,6 +142,32 @@ export class CameraRig {
     this.camera.lookAt(this.look);
     // Slide the car out from behind the menu: right on wide screens, up on tall ones.
     if (wide) this.camera.rotateY(c.shift);
+    this.camera.fov = c.fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private placeRace({ cars: [first, second], yaw }: NonNullable<CameraRig['race']>, dt: number): void {
+    const c = cameraConfig.race;
+    const v = this.raceView;
+    const apart = first.position.distanceTo(second.position);
+    // 1 = frame both cars, 0 = the other one is out of reach, so stay with the leader.
+    const both = 1 - smoothstep(c.gapFrom, c.gapTo, apart);
+    const share = both / 2;
+    const follow = v.fresh ? 1e6 : c.follow;
+    v.gap = damp(v.gap, Math.min(apart, c.gapTo) * both, follow, dt);
+    v.x = damp(v.x, lerp(first.position.x, second.position.x, share), v.fresh ? 1e6 : 7, dt);
+    v.y = damp(v.y, lerp(first.position.y, second.position.y, share), follow, dt);
+    v.z = damp(v.z, lerp(first.position.z, second.position.z, share), v.fresh ? 1e6 : 7, dt);
+    v.yaw = v.fresh ? yaw : dampAngle(v.yaw, yaw, 2, dt);
+    v.fresh = false;
+
+    const distance = c.distance + v.gap * c.distancePerGap;
+    this.camera.position.set(
+      v.x - Math.sin(v.yaw) * distance, v.y + c.height + v.gap * c.heightPerGap, v.z - Math.cos(v.yaw) * distance,
+    );
+    this.keepAboveGround(2.5);
+    this.look.set(v.x + Math.sin(v.yaw) * 3, v.y + 1, v.z + Math.cos(v.yaw) * 3);
+    this.camera.lookAt(this.look);
     this.camera.fov = c.fov;
     this.camera.updateProjectionMatrix();
   }
