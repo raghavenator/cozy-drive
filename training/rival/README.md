@@ -46,6 +46,26 @@ On the desert climb, which it never practised on, run 0 won 32 of 40.
 - An untrained network already beats the weaker opponents fairly often, because almost any moves beat none.
 - The opponents are programs. How it does against people has not been measured.
 
+## Looking inside
+
+During a race the game draws the network live: what it sees on the left, its moves on the right, and lines for the
+signals between them. Aqua pushes for, red against. The bars show how much it favours each move it could make.
+
+The "main reason" is measured, not guessed. The game swaps one thing the rival sees for its average value and checks how
+much of the winning move's lead over the runner-up disappears. The thing that takes away the most is the main reason. It
+looks at one thing at a time, so it can miss reasons that only work together.
+
+`reasons.ts` counts this over 40 races for each level:
+
+| | Hard | Easy |
+|---|---|---|
+| Boosts used | 80 | 80 |
+| Main reason for boosting | distance left, 80 of 80 | its own boosts left (48%), whether it is passing already (33%), the gap (20%) |
+| Metres to go when boosting, middle value | 130 | 970 |
+| Earliest and latest boost, metres to go | 175 and 47 | 1,578 and 432 |
+
+So the extra training taught it one thing above all: when to boost.
+
 ## Easy and hard
 
 | Level | Network | Cruising speed |

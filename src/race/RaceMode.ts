@@ -19,6 +19,7 @@ import { Race, raceCar, type Racer } from './Race';
 import { RaceStrip } from './RaceStrip';
 import trained from './rival.json';
 import { type Choice, Rival } from './RivalBrain';
+import { RivalView } from './RivalView';
 
 export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nextCamera' | 'tactic'> {
   scene: Scene;
@@ -49,6 +50,7 @@ export class RaceMode {
   private watching: number | null = null;
   /** Makes the second car's moves, unless the player commands both. */
   private mind: Rival | null = null;
+  private readonly thinking: RivalView;
   /** Races started so far, so an answer that arrives late is dropped. */
   private round = 0;
 
@@ -68,6 +70,8 @@ export class RaceMode {
       this.heads.push(head);
       return box;
     });
+    this.thinking = new RivalView();
+    this.boxes[1].append(this.thinking.root);
     this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.mind ? i : 1 - i].focus()));
     // One download serves both cars, so one box is enough to report it.
     brain.watch(() => this.boxes[0].note(brain.note));
@@ -92,11 +96,13 @@ export class RaceMode {
     const { terrain } = world();
     const level = settings.rival;
     const second = this.race.racers[1];
-    this.mind = level === 'you' ? null : new Rival(trained[level]);
+    this.mind = level === 'you' ? null : new Rival(trained[level], trained.typical[level]);
     second.self = this.mind !== null;
     this.race.start(terrain, z);
     if (level !== 'you') second.pilot.cruise = raceConfig.rivalPace[level];
     this.boxes[1].setListening(!this.mind);
+    this.thinking.start(this.mind, rival.colors.body);
+    if (this.mind) this.thinking.show(this.mind.look(this.race, second, terrain), true);
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
     this.strip.start(this.race);
@@ -120,6 +126,7 @@ export class RaceMode {
     const world = this.hooks.world();
     if (this.mind) {
       const move = this.mind.step(this.race, this.race.racers[1], world.terrain);
+      if (this.mind.thought) this.thinking.show(this.mind.thought);
       if (move !== 'wait') this.say(this.race.racers[1], CALLS[move]);
     }
     this.race.step(dt, world.terrain, (car) => {

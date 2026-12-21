@@ -78,7 +78,8 @@ does not start until you have. The other car is a rival that makes its own moves
 
 The rival is a second, much smaller model: 232 numbers that learned by racing 34,560 times, with nobody telling it which
 moves are good. It worked out that boosts are best saved for the end. In new races at equal speed it beat the best
-hand-written driver 41 times out of 60. [How it learned, and all the results](../training/rival/README.md).
+hand-written driver 41 times out of 60. During a race you can watch its network
+decide, with the main reason for each choice. [How it learned, and all the results](../training/rival/README.md).
 
 ## Decisions worth explaining
 

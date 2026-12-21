@@ -148,6 +148,11 @@ export class TalkBox {
     this.root.prepend(element);
   }
 
+  /** Put something at the bottom of the box. */
+  append(element: HTMLElement): void {
+    this.root.append(element);
+  }
+
   setPlaceholder(text: string): void {
     this.input.placeholder = text;
   }

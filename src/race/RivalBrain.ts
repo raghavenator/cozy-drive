@@ -51,32 +51,97 @@ export function allowed(race: Race, me: Racer): Record<Choice, boolean> {
   };
 }
 
-/** A tiny neural network: what the rival sees in, a score for every choice out. The best allowed one wins. */
-export function decide(weights: ArrayLike<number>, race: Race, me: Racer, terrain: Terrain): Choice {
-  const seen = look(race, me, terrain);
+/** The numbers inside the network for one look at the race. */
+export interface Signals { seen: number[]; hidden: number[]; scores: number[] }
+
+/**
+ * A tiny neural network: what the rival sees in, a score for every choice out. In `weights`, each hidden node has its
+ * own starting value and then one weight per input, and each choice the same with one per hidden node.
+ */
+export function run(weights: ArrayLike<number>, seen: number[]): Signals {
   let at = 0;
   const layer = (inputs: number[], size: number) =>
     Array.from({ length: size }, () => inputs.reduce((sum, value) => sum + value * weights[at++], weights[at++]));
-  const scores = layer(layer(seen, HIDDEN).map(Math.tanh), CHOICES.length);
+  const hidden = layer(seen, HIDDEN).map(Math.tanh);
+  return { seen, hidden, scores: layer(hidden, CHOICES.length) };
+}
+
+/** The allowed choice with the best score. */
+function best(scores: number[], can: Record<Choice, boolean>): Choice {
+  return CHOICES.reduce((top, choice, i) => (can[choice] && scores[i] > scores[CHOICES.indexOf(top)] ? choice : top), 'wait');
+}
+
+export function decide(weights: ArrayLike<number>, race: Race, me: Racer, terrain: Terrain): Choice {
+  return best(run(weights, look(race, me, terrain)).scores, allowed(race, me));
+}
+
+/** The inputs in plain words. Two inputs can describe the same thing, once from afar and once close up. */
+export const SENSES: { name: string; inputs: number[] }[] = [
+  { name: 'gap', inputs: [0, 1] },
+  { name: 'speed difference', inputs: [2] },
+  { name: 'own speed', inputs: [3] },
+  { name: 'distance left', inputs: [4, 5] },
+  { name: 'own boosts left', inputs: [6] },
+  { name: 'your boosts left', inputs: [7] },
+  { name: 'own boost running', inputs: [8] },
+  { name: 'your boost running', inputs: [9] },
+  { name: 'whether it is passing already', inputs: [10] },
+  { name: 'your overtake', inputs: [11] },
+  { name: 'your block', inputs: [12] },
+  { name: 'who is on which side', inputs: [13] },
+];
+
+export interface Thought extends Signals {
+  choice: Choice;
+  can: Record<Choice, boolean>;
+  /** The allowed choice it liked next best, or null if there was nothing to choose. */
+  instead: Choice | null;
+  /** The sense that did most to put `choice` ahead of `instead`. */
+  reason: string | null;
+}
+
+/**
+ * Decide, and find out why: swap one sense at a time for its value at a typical moment, and see how much of the lead
+ * over the next best choice goes away. The sense that takes the most away is the main reason.
+ */
+export function ponder(weights: ArrayLike<number>, typical: number[], race: Race, me: Racer, terrain: Terrain): Thought {
+  const signals = run(weights, look(race, me, terrain));
   const can = allowed(race, me);
-  let best: Choice = 'wait';
-  CHOICES.forEach((choice, i) => {
-    if (can[choice] && scores[i] > scores[CHOICES.indexOf(best)]) best = choice;
-  });
-  return best;
+  const choice = best(signals.scores, can);
+  const others = CHOICES.filter((other) => can[other] && other !== choice);
+  if (!others.length) return { ...signals, can, choice, instead: null, reason: null };
+  const score = (scores: number[], of: Choice) => scores[CHOICES.indexOf(of)];
+  const instead = others.reduce((a, b) => (score(signals.scores, b) > score(signals.scores, a) ? b : a));
+  const lead = (scores: number[]) => score(scores, choice) - score(scores, instead);
+  let reason: string | null = null;
+  let most = 0;
+  for (const { name, inputs } of SENSES) {
+    const usual = signals.seen.map((value, i) => (inputs.includes(i) ? typical[i] : value));
+    const lost = lead(signals.scores) - lead(run(weights, usual).scores);
+    if (lost > most) [most, reason] = [lost, name];
+  }
+  return { ...signals, can, choice, instead, reason };
 }
 
 /** Drives one car's racing moves, a decision every half second. */
 export class Rival {
   private next = 0;
 
-  constructor(private readonly weights: ArrayLike<number>) {}
+  /** What went through its head at the last decision, for showing. */
+  thought: Thought | null = null;
+
+  constructor(readonly weights: number[], private readonly typical: number[]) {}
+
+  /** Look at the race without doing anything. */
+  look(race: Race, me: Racer, terrain: Terrain): Thought {
+    return (this.thought = ponder(this.weights, this.typical, race, me, terrain));
+  }
 
   /** Returns the move it has just made, if any. */
   step(race: Race, me: Racer, terrain: Terrain): Choice {
     if (race.clock < this.next || me.time !== null) return 'wait';
     this.next += THINK;
-    const choice = decide(this.weights, race, me, terrain);
+    const { choice } = this.look(race, me, terrain);
     play(choice, race, me, terrain);
     return choice;
   }

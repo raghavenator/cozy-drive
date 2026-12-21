@@ -1773,3 +1773,75 @@ body:not(.touch) .touch-only {
     stroke-dashoffset: 11;
   }
 }
+
+/* ---------- What the rival is thinking ---------- */
+
+.thinking {
+  display: none;
+  margin: 6px 4px 0;
+}
+
+.talk.quiet .thinking {
+  display: block;
+}
+
+.thinking .toggle {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 246, 230, 0.16);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.thinking canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 420 / 206;
+  margin-top: 6px;
+}
+
+.thinking .moves {
+  display: none;
+}
+
+.thinking .why {
+  min-height: 1.35em;
+  margin: 4px 2px 0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.thinking.closed canvas,
+.thinking.closed .moves,
+.thinking.closed .why {
+  display: none;
+}
+
+/* No room for the whole network: only how much it favours each move. */
+.touch .thinking canvas {
+  display: none;
+}
+
+.touch .thinking:not(.closed) .moves {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.thinking .moves span {
+  padding: 3px 0;
+  border-radius: 8px;
+  background: linear-gradient(to right, rgba(111, 224, 223, 0.5) var(--share), rgba(255, 246, 230, 0.12) var(--share));
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.thinking .moves .off {
+  opacity: 0.4;
+}

@@ -5,7 +5,7 @@ import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
 import rivals from '../src/race/rival.json';
-import { Rival, WEIGHTS } from '../src/race/RivalBrain';
+import { decide, ponder, Rival, WEIGHTS } from '../src/race/RivalBrain';
 import { NOTHING } from '../src/talk/commands';
 import { vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
@@ -208,9 +208,13 @@ describe('the rival', () => {
       racer.ready = true;
       racer.pilot.cruise = 20;
     }
-    const mind = new Rival(rivals[level]);
+    const mind = new Rival(rivals[level], rivals.typical[level]);
     const moves: string[] = [];
     while (!race.finished.length && race.clock < 200) {
+      // What is shown must be what it does.
+      const shown = ponder(rivals[level], rivals.typical[level], race, me, terrain);
+      expect(shown.choice).toBe(decide(rivals[level], race, me, terrain));
+      if (shown.choice === 'boost' && level === 'hard') expect(shown.reason).toBe('distance left');
       const move = mind.step(race, me, terrain);
       if (move !== 'wait') moves.push(move);
       race.step(DT, terrain, () => {});
