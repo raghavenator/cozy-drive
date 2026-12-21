@@ -65,9 +65,12 @@ everything was retrained. Validation is now 842 sentences and harder than before
 | Word matching | 38% (323/842) | 19/30 |
 | Fine-tuned, run 0 | 79.6% | 25/30 |
 | Fine-tuned, run 1 | 81.0% | 26/30 |
+| Fine-tuned, run 2 | 77.8% | 24/30 |
+| Average of the three | 79.5% | 25/30 |
 | Run 1 shrunk to 8 bits, as used in the game | 80.2% | 25/30 |
 
 - This misses the 90% target.
+- The game uses run 1, the best of the three on validation, so its own score is slightly flattering.
 - The 30 sentences shaped the command list, so they are not a clean final exam. Five of them also appear in the examples.
 - Shrinking takes the model from 90 MB to 23 MB and changes the answer on about 4% of sentences.
 - In the browser it reads a sentence in 10 to 21 ms on a desktop PC. Phones have not been measured.
