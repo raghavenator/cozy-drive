@@ -16,6 +16,7 @@ import { environments } from './environments';
 import type { EnvironmentConfig } from './environments/types';
 import { LightState, resolveLight } from './sky/DayNight';
 import { Sky } from './sky/Sky';
+import { TalkMode } from './talk/TalkMode';
 import { ArrivalCard, type NextDrive } from './ui/ArrivalCard';
 import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
@@ -68,6 +69,7 @@ export class Game {
   private readonly menu: PauseMenu;
   private readonly title: TitleScreen;
   private readonly touch: TouchControls;
+  private readonly talk: TalkMode;
   private debug: DebugPanel;
   private readonly view = new Vector3();
   private headlights = false;
@@ -75,6 +77,8 @@ export class Game {
   private time = 0;
   /** Hour of day, used while the day/night cycle is on. Typing one in the tuning panel turns it on. */
   private hourNow = this.env.hour;
+  /** An hour the player asked for. The clock runs forward to it, then waits. */
+  private hourAsked: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -106,6 +110,14 @@ export class Game {
       onReset: () => this.canAct() && this.physics.resetUpright(),
       onHeadlights: () => this.setHeadlights(!this.headlights),
     });
+    this.talk = new TalkMode(ui, {
+      car: this.physics,
+      world: () => this.world,
+      setHeadlights: (on) => this.setHeadlights(on),
+      setHour: (hour) => (this.hourAsked = hour),
+      setRain: (on) => this.setRain(on),
+      nextCamera: () => this.rig.cycle(),
+    });
     this.card = new ArrivalCard(ui, (choice) => this.chooseNext(choice));
     this.menu = new PauseMenu(ui, {
       environments,
@@ -130,6 +142,7 @@ export class Game {
       onDrive: () => this.leaveTitle(),
     });
     this.touch.setStickRight(settings.stickRight);
+    document.body.classList.toggle('talking', settings.talk);
     this.debug = this.createDebugPanel();
     this.applyEnvironment();
     this.showTitle();
@@ -139,6 +152,7 @@ export class Game {
     this.input.onPress('KeyP', () => this.photoPressed());
     this.input.onPress('KeyH', () => this.setHeadlights(!this.headlights));
     this.input.onPress('KeyM', () => this.toggleMute());
+    this.input.onPress('Enter', () => settings.talk && this.canAct() && this.talk.focus());
     this.input.onPress('Escape', () => this.pressEscape());
     this.input.onPress('Backquote', () => this.debug.toggle());
 
@@ -179,12 +193,13 @@ export class Game {
     this.hud.update(this.physics.forwardSpeed, this.physics.flippedTime > 1, dt);
     this.pointCompass();
     this.touch.setMode(this.rig.photoMode ? 'photo' : this.canAct() ? 'drive' : 'hidden');
+    this.talk.setVisible(settings.talk && this.canAct());
     this.debug.update(dt);
     this.post.render(dt);
   }
 
   private simulate(dt: number): void {
-    this.drive.update(this.journey === 'title' ? PARKED : this.journey === 'arrived' ? this.parkingKeys() : this.playerKeys(), this.physics.forwardSpeed, dt);
+    this.drive.update(this.driverKeys(dt), this.physics.forwardSpeed, dt);
     this.physics.step(dt, this.drive);
     // Ease off speed on arrival, whichever way the car is moving.
     if (this.journey === 'arrived') this.physics.velocity.multiplyScalar(Math.exp(-1.1 * dt));
@@ -193,6 +208,12 @@ export class Game {
   }
 
   private readonly pushCar = (solid: Solid) => this.physics.pushFrom(solid.x, solid.z, solid.radius);
+
+  private driverKeys(dt: number): DriveKeys {
+    if (this.journey === 'title') return PARKED;
+    if (this.journey === 'arrived') return this.parkingKeys();
+    return settings.talk ? this.talk.keys(this.playerKeys(), dt) : this.playerKeys();
+  }
 
   private playerKeys(): DriveKeys {
     const touch = this.touch.read();
@@ -257,6 +278,10 @@ export class Game {
 
   /** The car waits at A while the player picks a place and a car. */
   private showTitle(): void {
+    if (this.hourAsked !== null) {
+      this.hourAsked = null;
+      this.hourNow = this.env.hour;
+    }
     this.startDrive();
     this.journey = 'title';
     this.rig.title = true;
@@ -310,10 +335,14 @@ export class Game {
 
   /** Move the clock and weather along and light the scene to match. */
   private updateLight(dt: number): void {
-    if (settings.dayNight) this.hourNow = (this.hourNow + (dt * 24) / (dayNightConfig.minutes * 60)) % 24;
+    if (this.hourAsked !== null) {
+      const left = (this.hourAsked - this.hourNow + 24) % 24;
+      this.hourNow = (this.hourNow + Math.min(left, dt * dayNightConfig.skipSpeed)) % 24;
+    } else if (settings.dayNight) this.hourNow = (this.hourNow + (dt * 24) / (dayNightConfig.minutes * 60)) % 24;
+    const clock = settings.dayNight || this.hourAsked !== null;
     this.rain = damp(this.rain, settings.rain && this.env.canRain ? 1 : 0, 0.8, dt);
-    resolveLight(this.env, settings.dayNight ? this.hourNow : null, this.rain, this.light);
-    this.sky.light(this.light, settings.dayNight);
+    resolveLight(this.env, clock ? this.hourNow : null, this.rain, this.light);
+    this.sky.light(this.light, clock);
     // Lamps come on at dusk and go off at dawn. H still works in between.
     const dark = this.light.night > 0.45;
     if (dark !== this.wasDark) {
@@ -337,6 +366,7 @@ export class Game {
     this.model.update(this.physics, 1, 0);
     this.world.prepare(this.model.root.position);
     this.rig.snap(this.model.root);
+    this.talk.reset();
   }
 
   private goalDistance(): number {
@@ -382,6 +412,14 @@ export class Game {
     this.model.setHeadlights(on);
   }
 
+  private setRain(on: boolean): boolean {
+    if (!this.env.canRain) return false;
+    settings.rain = on;
+    saveSettings();
+    this.menu.refresh();
+    return true;
+  }
+
   private get quality(): Quality {
     return qualityPresets[settings.quality];
   }
@@ -403,6 +441,7 @@ export class Game {
     settings.environment = env.id;
     saveSettings();
     this.hourNow = env.hour;
+    this.hourAsked = null;
     this.rebuildSky();
     this.refreshDebug();
     this.loadWorld(this.env.trail.seed);
@@ -429,6 +468,7 @@ export class Game {
     this.audio.applySettings();
     this.post.setMiniature(settings.miniature);
     this.touch.setStickRight(settings.stickRight);
+    document.body.classList.toggle('talking', settings.talk);
     if (settings.quality === this.appliedQuality) return;
     this.appliedQuality = settings.quality;
     this.post.setMultisampling(this.quality.multisampling);

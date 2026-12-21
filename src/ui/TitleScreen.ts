@@ -33,6 +33,7 @@ export class TitleScreen {
           <button class="drive">Drive</button>
           <label><input type="checkbox" data-check="dayNight">Day and night</label>
           <label data-rain><input type="checkbox" data-check="rain">Soft rain</label>
+          <label><input type="checkbox" data-check="talk">Talk to the car</label>
         </footer>
       </div>`;
     parent.append(this.root);

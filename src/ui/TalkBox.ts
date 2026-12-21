@@ -1,0 +1,62 @@
+import { onTap } from './onTap';
+
+/** Message box for "Talk to the car": what it said last, what it understood, and a place to type. */
+export class TalkBox {
+  private readonly root = document.createElement('form');
+  private readonly line: HTMLElement;
+  private readonly understood: HTMLElement;
+  private readonly input: HTMLInputElement;
+  private visible = false;
+
+  constructor(parent: HTMLElement, private readonly onSend: (text: string) => void) {
+    this.root.className = 'talk';
+    this.root.inert = true;
+    this.root.setAttribute('aria-label', 'Talk to the car');
+    this.root.innerHTML = `
+      <p role="status"></p>
+      <small></small>
+      <div>
+        <input type="text" aria-label="Message to the car" placeholder="Find a nice view" maxlength="160" autocomplete="off" enterkeyhint="send">
+        <button type="submit">Send</button>
+      </div>`;
+    parent.append(this.root);
+    this.line = this.root.querySelector('p')!;
+    this.understood = this.root.querySelector('small')!;
+    this.input = this.root.querySelector('input')!;
+    const button = this.root.querySelector('button')!;
+    this.root.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.send();
+    });
+    // The submit event covers Enter. A tap may come while a thumb is on the joystick.
+    button.type = 'button';
+    onTap(button, () => this.send());
+    this.input.addEventListener('keydown', (e) => e.key === 'Escape' && this.input.blur());
+  }
+
+  setVisible(visible: boolean): void {
+    if (visible === this.visible) return;
+    this.visible = visible;
+    this.root.inert = !visible;
+    this.root.classList.toggle('shown', visible);
+    if (!visible) this.input.blur();
+  }
+
+  say(text: string, understood = ''): void {
+    this.line.textContent = text;
+    this.understood.textContent = understood;
+  }
+
+  focus(): void {
+    this.input.focus({ preventScroll: true });
+  }
+
+  private send(): void {
+    const text = this.input.value.trim();
+    if (!text) return;
+    this.input.value = '';
+    // Hands the arrow keys back to the car, and closes a phone's keyboard.
+    this.input.blur();
+    this.onSend(text);
+  }
+}
