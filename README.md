@@ -10,7 +10,7 @@ Pick one of six places and three cars, then drive a trail from A to a landmark a
 
 ![Typing to the car](docs/images/talk.jpg)
 
-Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you command one car against a rival that taught itself to race, or command both. A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
+Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you command one car against a rival that taught itself to race, command both, or watch two rivals race and see what each one is thinking. A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
 
 ## Run it
 

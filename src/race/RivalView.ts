@@ -1,4 +1,4 @@
-import { saveSettings, settings } from '../core/settings';
+import { settings } from '../core/settings';
 import { onTap } from '../ui/onTap';
 import { type Choice, CHOICES, type Rival, SENSES, type Thought } from './RivalBrain';
 
@@ -12,8 +12,8 @@ const HOLD = 5;
 
 /** Short enough to stand beside the network, one for each input. */
 const INPUT_NAMES = [
-  'gap', 'gap, close up', 'speed difference', 'own speed', 'distance left', 'finish is near', 'own boosts', 'your boosts',
-  'boosting', 'you boosting', 'passing', 'you passing', 'you blocking', 'which side',
+  'gap', 'gap, close up', 'speed difference', 'own speed', 'distance left', 'finish is near', 'own boosts', 'their boosts',
+  'boosting', 'they boost', 'passing', 'they pass', 'they block', 'which side',
 ];
 
 /** The rival's network, drawn live: what it sees on the left, its favourite move on the right, and the reason below. */
@@ -32,7 +32,7 @@ export class RivalView {
   /** The last move it made, and how many more decisions to keep showing it. */
   private held: { why: string; choice: Choice; left: number } | null = null;
 
-  constructor() {
+  constructor(onToggle: () => void) {
     this.root.className = 'thinking';
     this.root.innerHTML = `<button type="button" class="toggle"></button><p class="decision"></p><p class="why"></p><div class="moves">${CHOICES.map((c) => `<span>${DOING[c]}</span>`).join('')}</div>`;
     this.toggle = this.root.querySelector('button')!;
@@ -44,11 +44,7 @@ export class RivalView {
     this.root.append(this.canvas);
     // Leaves the player's text box focused.
     this.toggle.addEventListener('mousedown', (e) => e.preventDefault());
-    onTap(this.toggle, () => {
-      settings.thoughts = !settings.thoughts;
-      saveSettings();
-      this.showOpen();
-    });
+    onTap(this.toggle, onToggle);
     this.showOpen();
   }
 
@@ -82,7 +78,7 @@ export class RivalView {
     this.draw();
   }
 
-  private showOpen(): void {
+  showOpen(): void {
     this.root.classList.toggle('closed', !settings.thoughts);
     this.toggle.textContent = settings.thoughts ? 'Hide' : 'Show its thinking';
     this.toggle.setAttribute('aria-expanded', String(settings.thoughts));

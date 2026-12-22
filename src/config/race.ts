@@ -28,6 +28,9 @@ export const raceConfig = {
   finish: 16,
   /** How fast the rival cruises. The player can ask for anything from 4 to 23. */
   rivalPace: { easy: 17, hard: 23 },
+  /** Two rivals race at one speed, so only their thinking differs. The luck of the day changes it by up to `duelLuck`. */
+  duelPace: 21,
+  duelLuck: 0.4,
   /** Seconds the second car gets to finish after the first. */
   graceTime: 15,
 };

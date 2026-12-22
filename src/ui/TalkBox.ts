@@ -143,6 +143,10 @@ export class TalkBox {
     return this.visible ? this.root.getBoundingClientRect().bottom : 0;
   }
 
+  get top(): number {
+    return this.root.getBoundingClientRect().top;
+  }
+
   /** Put something above the reply, such as whose box this is. */
   prepend(element: HTMLElement): void {
     this.root.prepend(element);

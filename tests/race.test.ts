@@ -199,6 +199,13 @@ describe('the rival', () => {
     expect(race.waiting).toBe(false);
   });
 
+  it('starts by itself when both cars are rivals', () => {
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    for (const racer of race.racers) racer.self = true;
+    race.start(terrain);
+    expect(race.waiting).toBe(false);
+  });
+
   it.each(['easy', 'hard'] as const)('%s beats a car of the same speed that makes no moves, within the rules', (level) => {
     expect(rivals[level]).toHaveLength(WEIGHTS);
     const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);

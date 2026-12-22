@@ -720,8 +720,13 @@ body {
   display: flex;
 }
 
+.rivals + .rivals {
+  margin-top: 6px;
+}
+
 .rivals span {
-  margin-right: 4px;
+  flex: none;
+  width: 58px;
   font-size: 14px;
   font-weight: 800;
   white-space: nowrap;
@@ -779,8 +784,21 @@ body {
 @media (max-height: 800px) {
   .title header p,
   .title.ai .places small,
-  .title.race .cards small {
+  .title.race .cards small,
+  .title.race .ai-drives small {
     display: none;
+  }
+
+  .title.race .rivals button {
+    padding-block: 4px;
+  }
+
+  .title.race .rivals {
+    margin-top: 7px;
+  }
+
+  .title.race .rivals + .rivals {
+    margin-top: 5px;
   }
 }
 
@@ -1784,6 +1802,15 @@ body:not(.touch) .touch-only {
   background: rgba(28, 22, 34, 0.9);
 }
 
+/* Two of them side by side leave the middle of the road free. */
+.race-boxes.duel .talk.quiet {
+  max-width: min(500px, 41%);
+}
+
+.touch .race-boxes.duel .talk.quiet {
+  max-width: none;
+}
+
 .thinking {
   display: none;
   margin: 4px 4px 0;
@@ -1869,6 +1896,10 @@ body:not(.touch) .touch-only {
 
 .thinking .moves .off {
   opacity: 0.45;
+}
+
+.touch .thinking .toggle {
+  top: 34px;
 }
 
 .touch .thinking.closed .toggle {

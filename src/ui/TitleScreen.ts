@@ -1,4 +1,4 @@
-import { settings } from '../core/settings';
+import { type RaceDriver, settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
 import { rivalOf } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
@@ -45,12 +45,13 @@ export class TitleScreen {
           <button class="card" data-ai="talk"><b>Single drive</b><small>Tell one car where to go</small></button>
           <button class="card" data-ai="race"><b>AI race</b><small>Two cars, one trail</small></button>
         </div>
-        <div class="rivals" role="group" aria-label="Who drives the other car">
-          <span>Other car</span>
-          <button data-rival="easy">Easy rival</button>
-          <button data-rival="hard">Hard rival</button>
-          <button data-rival="you">You</button>
-        </div>
+        ${(['own', 'rival'] as const).map((car) => `
+        <div class="rivals" role="group" data-driver="${car}">
+          <span></span>
+          <button data-car="${car}" data-level="you">You</button>
+          <button data-car="${car}" data-level="easy">Easy rival</button>
+          <button data-car="${car}" data-level="hard">Hard rival</button>
+        </div>`).join('')}
         <h2>Where to?</h2>
         <div class="cards places">${hooks.environments.map((e) => `
           <button class="card" data-env="${e.id}">${environmentArt(e)}<b>${e.name}</b><small>${e.tagline}</small></button>`).join('')}</div>
@@ -64,11 +65,11 @@ export class TitleScreen {
     parent.append(this.root);
     this.drive = this.root.querySelector('.drive')!;
     this.root.addEventListener('click', (e) => {
-      const card = (e.target as HTMLElement).closest<HTMLElement>('.card, [data-mode], [data-rival]');
+      const card = (e.target as HTMLElement).closest<HTMLElement>('.card, [data-mode], [data-level]');
       if (card?.dataset.mode) this.choose(card.dataset.mode as Mode);
       if (card?.dataset.ai) this.choose('ai', card.dataset.ai as AiDrive);
-      if (card?.dataset.rival) {
-        settings.rival = card.dataset.rival as typeof settings.rival;
+      if (card?.dataset.level) {
+        settings[card.dataset.car as 'own' | 'rival'] = card.dataset.level as RaceDriver;
         this.choose('ai', 'race');
       }
       if (card?.dataset.env) hooks.onEnvironment(hooks.environments.find((v) => v.id === card.dataset.env)!);
@@ -105,14 +106,23 @@ export class TitleScreen {
     const mode: Mode = settings.talk || settings.race ? 'ai' : 'single';
     this.root.classList.toggle('ai', mode === 'ai');
     this.root.classList.toggle('race', settings.race);
-    for (const button of this.root.querySelectorAll<HTMLElement>('[data-mode], [data-ai], [data-rival]')) {
-      const { mode: own, ai, rival } = button.dataset;
-      button.setAttribute('aria-pressed', String(own ? own === mode : rival ? rival === settings.rival : ai === this.aiDrive));
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-mode], [data-ai], [data-level]')) {
+      const { mode: own, ai, level, car } = button.dataset;
+      button.setAttribute('aria-pressed', String(own ? own === mode : level ? level === settings[car as 'own' | 'rival'] : ai === this.aiDrive));
     }
     this.root.querySelector('header p')!.textContent = TAGLINES[mode];
     this.root.querySelector('[data-car-heading]')!.textContent = settings.race && this.vehicle
       ? `Which car? It races ${rivalOf(this.vehicle).name}`
       : 'Which car?';
-    this.drive.textContent = settings.race ? 'Race' : 'Drive';
+    if (this.vehicle) {
+      const names = { own: this.vehicle.name, rival: rivalOf(this.vehicle).name };
+      for (const row of this.root.querySelectorAll<HTMLElement>('.rivals')) {
+        const name = names[row.dataset.driver as 'own' | 'rival'];
+        row.querySelector('span')!.textContent = name;
+        row.setAttribute('aria-label', `Who drives ${name}`);
+      }
+    }
+    const watching = settings.own !== 'you' && settings.rival !== 'you';
+    this.drive.textContent = settings.race ? (watching ? 'Watch the race' : 'Race') : 'Drive';
   }
 }

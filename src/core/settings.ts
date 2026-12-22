@@ -1,5 +1,7 @@
 import type { QualityId } from '../config/quality';
 
+export type RaceDriver = 'you' | 'easy' | 'hard';
+
 export interface Settings {
   quality: QualityId;
   /** Volumes run 0..1. */
@@ -17,8 +19,9 @@ export interface Settings {
   talk: boolean;
   /** Two cars, each driven by typed commands. Never on together with `talk`. */
   race: boolean;
-  /** Who drives the other car in a race: the player as well, or a rival that decides for itself. */
-  rival: 'you' | 'easy' | 'hard';
+  /** Who drives each car in a race: the player, or a rival that decides for itself. `own` is the player's chosen car. */
+  own: RaceDriver;
+  rival: RaceDriver;
   /** Show what the rival is thinking. */
   thoughts: boolean;
   /** Touch screens: joystick under the right thumb, buttons on the left. */
@@ -32,7 +35,7 @@ const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, talk: false, race: false, rival: 'easy', thoughts: true, stickRight: false, environment: '', vehicle: '',
+  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, stickRight: false, environment: '', vehicle: '',
 };
 
 /** Player choices, remembered between visits. */

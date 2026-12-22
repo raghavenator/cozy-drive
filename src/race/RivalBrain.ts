@@ -82,12 +82,12 @@ export const SENSES: { name: string; inputs: number[] }[] = [
   { name: 'own speed', inputs: [3] },
   { name: 'distance left', inputs: [4, 5] },
   { name: 'own boosts left', inputs: [6] },
-  { name: 'your boosts left', inputs: [7] },
+  { name: 'their boosts left', inputs: [7] },
   { name: 'own boost running', inputs: [8] },
-  { name: 'your boost running', inputs: [9] },
+  { name: 'their boost running', inputs: [9] },
   { name: 'whether it is passing already', inputs: [10] },
-  { name: 'your overtake', inputs: [11] },
-  { name: 'your block', inputs: [12] },
+  { name: 'their overtake', inputs: [11] },
+  { name: 'their block', inputs: [12] },
   { name: 'who is on which side', inputs: [13] },
 ];
 

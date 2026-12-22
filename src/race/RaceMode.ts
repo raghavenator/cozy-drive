@@ -1,6 +1,6 @@
 import type { Object3D, Scene } from 'three';
 import { raceConfig } from '../config/race';
-import { settings } from '../core/settings';
+import { saveSettings, settings } from '../core/settings';
 import { TyreSpray } from '../effects/TyreSpray';
 import { TyreTracks } from '../effects/TyreTracks';
 import { type Command, isEmpty, summarise } from '../talk/commands';
@@ -32,6 +32,8 @@ export interface RaceHooks extends Omit<CarHooks, 'car' | 'setHeadlights' | 'nex
 /** What the rival calls out as it makes a move. */
 const CALLS: Record<Exclude<Choice, 'wait'>, string> = { boost: 'Boosting!', overtake: 'Coming past!', block: "You're not getting past me." };
 
+const LEVELS = { you: '', easy: 'easy', hard: 'hard' };
+
 const HINTS = ['Go fast', 'Slow down a bit'];
 
 /** "AI race mode": two cars, two message boxes and one model that reads for both. */
@@ -48,9 +50,9 @@ export class RaceMode {
   private readonly row = document.createElement('div');
   /** The car the camera stays with, or null to frame both. */
   private watching: number | null = null;
-  /** Makes the second car's moves, unless the player commands both. */
-  private mind: Rival | null = null;
-  private readonly thinking: RivalView;
+  /** Makes each car's moves, or null for a car the player commands. */
+  private minds: (Rival | null)[] = [null, null];
+  private readonly thinking: RivalView[];
   /** Races started so far, so an answer that arrives late is dropped. */
   private round = 0;
 
@@ -70,11 +72,17 @@ export class RaceMode {
       this.heads.push(head);
       return box;
     });
-    this.thinking = new RivalView();
-    this.boxes[1].append(this.thinking.root);
-    this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.mind ? i : 1 - i].focus()));
-    // One download serves both cars, so one box is enough to report it.
-    brain.watch(() => this.boxes[0].note(brain.note));
+    this.thinking = this.boxes.map((box) => {
+      const view = new RivalView(() => {
+        settings.thoughts = !settings.thoughts;
+        saveSettings();
+        for (const each of this.thinking) each.showOpen();
+      });
+      box.append(view.root);
+      return view;
+    });
+    this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.minds[1 - i] ? i : 1 - i].focus()));
+    brain.watch(() => this.showNote());
   }
 
   /** Line both cars up. The rival is always a different car. */
@@ -94,15 +102,22 @@ export class RaceMode {
     this.spray.clear();
     this.tracks.clear();
     const { terrain } = world();
-    const level = settings.rival;
-    const second = this.race.racers[1];
-    this.mind = level === 'you' ? null : new Rival(trained[level], trained.typical[level]);
-    second.self = this.mind !== null;
+    const { racers } = this.race;
+    const levels = [settings.own, settings.rival];
+    this.minds = levels.map((level) => (level === 'you' ? null : new Rival(trained[level], trained.typical[level])));
+    racers.forEach((racer, i) => (racer.self = this.minds[i] !== null));
     this.race.start(terrain, z);
-    if (level !== 'you') second.pilot.cruise = raceConfig.rivalPace[level];
-    this.boxes[1].setListening(!this.mind);
-    this.thinking.start(this.mind, rival.colors.body);
-    if (this.mind) this.thinking.show(this.mind.look(this.race, second, terrain), true);
+    levels.forEach((level, i) => {
+      const mind = this.minds[i];
+      this.boxes[i].setListening(!mind);
+      this.thinking[i].start(mind, racers[i].car.config.colors.body);
+      if (level === 'you' || !mind) return;
+      const { rivalPace, duelPace, duelLuck } = raceConfig;
+      racers[i].pilot.cruise = this.duel ? duelPace + (Math.random() * 2 - 1) * duelLuck : rivalPace[level];
+      this.thinking[i].show(mind.look(this.race, racers[i], terrain), true);
+    });
+    this.row.classList.toggle('duel', this.duel);
+    this.showNote();
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
     this.strip.start(this.race);
@@ -110,7 +125,12 @@ export class RaceMode {
     // Each car's box and dot wear its paint.
     this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
-    if (this.mind) this.say(second, `${this.rival.name} here. ${level === 'hard' ? 'I race flat out, so ask your car to go faster!' : 'I make my own moves. Ready when you are!'}`);
+    racers.forEach((racer, i) => {
+      const { name } = racer.car.config;
+      if (!this.minds[i]) return;
+      if (this.duel) this.say(racer, `${name} here, the ${levels[i]} rival.`);
+      else this.say(racer, `${name} here. ${levels[i] === 'hard' ? 'I race flat out, so ask your car to go faster!' : 'I make my own moves. Ready when you are!'}`);
+    });
     for (const box of this.boxes) box.offer(START_EXAMPLES, START_EXAMPLES.length, true);
   }
 
@@ -124,11 +144,12 @@ export class RaceMode {
 
   step(dt: number): void {
     const world = this.hooks.world();
-    if (this.mind) {
-      const move = this.mind.step(this.race, this.race.racers[1], world.terrain);
-      if (this.mind.thought) this.thinking.show(this.mind.thought);
-      if (move !== 'wait') this.say(this.race.racers[1], CALLS[move]);
-    }
+    this.minds.forEach((mind, i) => {
+      if (!mind) return;
+      const move = mind.step(this.race, this.race.racers[i], world.terrain);
+      if (mind.thought) this.thinking[i].show(mind.thought);
+      if (move !== 'wait') this.say(this.race.racers[i], CALLS[move]);
+    });
     this.race.step(dt, world.terrain, (car) => {
       world.forEachSolid(car.position.x, car.position.z, (solid) => car.pushFrom(solid.x, solid.z, solid.radius));
     });
@@ -148,7 +169,7 @@ export class RaceMode {
       const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : racer === leader ? '1st' : '2nd';
       const speed = clock < 0 ? (racer.ready ? 'ready' : 'waiting for you') : `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
       const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
-      const text = [car.config.name, place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
+      const text = [car.config.name, this.duel && done === null ? LEVELS[i ? settings.rival : settings.own] : '', place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
       if (this.heads[i].textContent !== text) this.heads[i].textContent = text;
     });
   }
@@ -187,7 +208,8 @@ export class RaceMode {
   }
 
   setVisible(visible: boolean): void {
-    if (visible) this.brain.load();
+    // Two rivals never read anything, so they need no download.
+    if (visible && !this.duel) this.brain.load();
     this.row.classList.toggle('shown', visible);
     this.strip.setVisible(visible);
     for (const box of this.boxes) box.setVisible(visible);
@@ -201,8 +223,29 @@ export class RaceMode {
     return Math.max(...this.boxes.map((box) => box.bottom));
   }
 
+  get top(): number {
+    return Math.min(...this.boxes.map((box) => box.top));
+  }
+
+  /** Two rivals, and the player just watches. */
+  private get duel(): boolean {
+    return this.minds.every((mind) => mind !== null);
+  }
+
+  /** Both networks are on show, which fills the bottom of a computer's screen. */
+  get wideOpen(): boolean {
+    return this.duel && settings.thoughts;
+  }
+
+  /** One download serves both cars, so one box is enough to report it. */
+  private showNote(): void {
+    const reader = this.minds.indexOf(null);
+    this.boxes.forEach((box, i) => box.note(i === reader ? this.brain.note : ''));
+  }
+
   focus(): void {
-    if (!this.boxes[1].focused) this.boxes[0].focus();
+    if (this.duel || this.boxes.some((box) => box.focused)) return;
+    this.boxes[this.minds.indexOf(null)].focus();
   }
 
   private say(racer: Racer, text: string, heard = '', understood: string[] = []): void {

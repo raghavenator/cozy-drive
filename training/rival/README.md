@@ -77,6 +77,12 @@ So the levels differ in speed as well as in skill. With the player at the usual 
 against random moves and 1 of 24 against saved boosts. Hard won 23 of 24 against saved boosts at that speed, and 17 of 24
 when the player also went flat out.
 
+## Two rivals
+
+The game can also let both cars drive themselves. They then race at the same speed, 21 m/s give or take 0.4, so only their
+thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 156 times. Hard against itself is close to
+a coin toss: the first car won 46 of 80.
+
 ## Run it
 
 ```

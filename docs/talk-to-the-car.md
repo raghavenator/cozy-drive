@@ -74,7 +74,8 @@ about 7: both wrong ones, and 5 it already had right.
 ![Two cars racing](images/race.jpg)
 
 Two cars with the same engine, which can boost, overtake or block. You command yours by typing or tapping, and the race
-does not start until you have. The other car is a rival that makes its own moves, or yours to command as well.
+does not start until you have. The other car is a rival that makes its own moves, or yours to command as well. You can also
+let two rivals race each other and just watch.
 
 The rival is a second, much smaller model: 232 numbers that learned by racing 34,560 times, with nobody telling it which
 moves are good. It worked out that boosts are best saved for the end. In new races at equal speed it beat the best
