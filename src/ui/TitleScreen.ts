@@ -53,7 +53,7 @@ export class TitleScreen {
           <div class="racer" role="group" aria-label="Car ${i + 1}">
             <h2>Car ${i + 1}<small data-driver="${car}"></small></h2>
             <div>${hooks.vehicles.map((v) => `
-              <button data-car="${car}" data-pick="${v.id}">${vehicleClose(v)}${v.name}</button>`).join('')}</div>
+              <button data-car="${car}" data-pick="${v.id}"><i></i>${v.name}</button>`).join('')}</div>
             <div>
               <button data-car="${car}" data-level="you">You</button>
               <button data-car="${car}" data-level="easy" aria-label="Easy rival">Easy</button>
@@ -112,9 +112,13 @@ export class TitleScreen {
   }
 
   refresh(env: EnvironmentConfig, vehicle: VehicleConfig): void {
-    const racing = { own: vehicle.id, rival: rivalOf(vehicle).id };
+    const rival = rivalOf(vehicle);
+    const racing = { own: vehicle.id, rival: rival.id };
     for (const button of this.root.querySelectorAll<HTMLElement>('[data-pick]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.pick === racing[button.dataset.car as 'own' | 'rival']));
+      const { car, pick } = button.dataset;
+      button.setAttribute('aria-pressed', String(pick === racing[car as 'own' | 'rival']));
+      // Two of the same car: the second one shows the paint it will race in.
+      button.firstElementChild!.innerHTML = vehicleClose(car === 'rival' && pick === rival.id ? rival : this.hooks.vehicles.find((v) => v.id === pick)!);
     }
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-env], [data-vehicle]')) {
       const on = card.dataset.env === env.id || card.dataset.vehicle === vehicle.id;

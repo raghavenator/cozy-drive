@@ -68,4 +68,5 @@ export const hatchback: VehicleConfig = {
     tyre: '#3a383d',
     accent: '#f7ead2',
   },
+  twin: { name: 'Blue Pip', body: '#5c8fd6' },
 };

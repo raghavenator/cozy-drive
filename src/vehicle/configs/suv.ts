@@ -68,4 +68,5 @@ export const suv: VehicleConfig = {
     tyre: '#38373b',
     accent: '#f3e7cf',
   },
+  twin: { name: 'Gold Juniper', body: '#dba53c' },
 };

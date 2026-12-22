@@ -344,9 +344,8 @@ export class Game {
     this.startDrive();
   }
 
-  /** Pick the second car in a race. Picking the first one swaps them. */
+  /** Pick the second car in a race. */
   private changeRival(vehicle: VehicleConfig): void {
-    if (vehicle === this.vehicle) return this.changeVehicle(rivalOf(vehicle));
     settings.rivalVehicle = vehicle.id;
     saveSettings();
     this.title.refresh(this.env, this.vehicle);
@@ -354,9 +353,8 @@ export class Game {
 
   private changeVehicle(vehicle: VehicleConfig): void {
     if (vehicle === this.vehicle) return;
-    // The other racer stays the same car, unless this one takes it. Then they swap.
-    const rival = rivalOf(this.vehicle);
-    settings.rivalVehicle = (rival === vehicle ? this.vehicle : rival).id;
+    // The other racer stays the same car.
+    settings.rivalVehicle = rivalOf(this.vehicle).id;
     this.vehicle = vehicle;
     settings.vehicle = vehicle.id;
     saveSettings();

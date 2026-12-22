@@ -96,7 +96,7 @@ export class RaceMode {
     brain.watch(() => this.showNote());
   }
 
-  /** Line both cars up. The rival is always a different car. */
+  /** Line both cars up. */
   start(vehicle: VehicleConfig, z: number, headlights: boolean): void {
     const { car, scene, world } = this.hooks;
     this.round++;

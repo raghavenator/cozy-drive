@@ -68,4 +68,5 @@ export const pickup: VehicleConfig = {
     tyre: '#3a383c',
     accent: '#f6ead0',
   },
+  twin: { name: 'Red Biscuit', body: '#cf5a4e' },
 };

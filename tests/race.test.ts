@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CameraRig } from '../src/camera/CameraRig';
 import { autopilotConfig } from '../src/config/autopilot';
 import { raceConfig } from '../src/config/race';
+import { settings } from '../src/core/settings';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
@@ -10,7 +11,7 @@ import rivals from '../src/race/rival.json';
 import { decide, ponder, Rival, WEIGHTS } from '../src/race/RivalBrain';
 import { Autopilot } from '../src/talk/Autopilot';
 import { NOTHING } from '../src/talk/commands';
-import { vehicles } from '../src/vehicle';
+import { rivalOf, vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
 import { Terrain } from '../src/world/Terrain';
 
@@ -257,4 +258,17 @@ it('goes faster in a race than on a single drive', () => {
   }
   // Flat out there must still be some engine left to overtake with.
   expect(raceConfig.speeds.fastest + raceConfig.passSpeed).toBeLessThanOrEqual(raceConfig.engine.topSpeed);
+});
+
+describe('choosing cars', () => {
+  it('lets any two cars race, and repaints the second of a pair', () => {
+    for (const own of vehicles) for (const other of vehicles) {
+      settings.rivalVehicle = other.id;
+      const rival = rivalOf(own);
+      expect(rival.id).toBe(other.id);
+      expect(rival.name).not.toBe(own.name);
+      expect(rival.colors.body).not.toBe(own.colors.body);
+      expect(rivalOf(own)).toBe(rival);
+    }
+  });
 });
