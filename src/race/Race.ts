@@ -55,7 +55,7 @@ export class Race {
     const enter = (car: VehiclePhysics): Racer => {
       const racer: Racer = {
         car, input: new DriveInput(), ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
-        pilot: new Autopilot(() => {}),
+        pilot: new Autopilot(() => {}, c.speeds),
       };
       return racer;
     };

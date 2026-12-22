@@ -1,11 +1,14 @@
 import { Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from '../src/camera/CameraRig';
+import { autopilotConfig } from '../src/config/autopilot';
+import { raceConfig } from '../src/config/race';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
 import { Race, raceCar } from '../src/race/Race';
 import rivals from '../src/race/rival.json';
 import { decide, ponder, Rival, WEIGHTS } from '../src/race/RivalBrain';
+import { Autopilot } from '../src/talk/Autopilot';
 import { NOTHING } from '../src/talk/commands';
 import { vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
@@ -241,4 +244,17 @@ it('clears the boulders off the desert trail for AI mode, and puts them back', (
   expect([climb!.boulders.length, climb!.lineAt(climb!.obstacles.find((o) => o.kind === 'boulders')!.z)]).toEqual([0, 0]);
   climb!.cleared = false;
   expect(climb!.boulders.length).toBe(before);
+});
+
+it('goes faster in a race than on a single drive', () => {
+  const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), new Terrain(environments[0], 1).ground)) as [VehiclePhysics, VehiclePhysics]);
+  const { pilot } = race.racers[0];
+  const single = new Autopilot(() => {});
+  for (const [speed, racing, alone] of [['fast', raceConfig.speeds.fast, autopilotConfig.fast], ['faster', raceConfig.speeds.fastest, autopilotConfig.fastest]] as const) {
+    pilot.setSpeed(speed);
+    single.setSpeed(speed);
+    expect([pilot.cruise, single.cruise]).toEqual([racing, alone]);
+  }
+  // Flat out there must still be some engine left to overtake with.
+  expect(raceConfig.speeds.fastest + raceConfig.passSpeed).toBeLessThanOrEqual(raceConfig.engine.topSpeed);
 });

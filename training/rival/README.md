@@ -71,18 +71,31 @@ So the extra training taught it one thing above all: when to boost.
 
 | Level | Network | Cruising speed |
 |---|---|---|
-| Easy | run 0 after 5,760 races | 17 m/s |
-| Hard | run 0 after 34,560 races | 23 m/s, the most a player can ask for |
+| Easy | run 0 after 5,760 races | 21 m/s |
+| Hard | run 0 after 34,560 races | 26 m/s, the most a player can ask for |
 
-So the levels differ in speed as well as in skill. With the player at the usual "go fast" (19 m/s), easy won 14 of 24
-against random moves and 1 of 24 against saved boosts. Hard won 23 of 24 against saved boosts at that speed, and 17 of 24
-when the player also went flat out.
+So the levels differ in speed as well as in skill. Races on five trails:
+
+| | Random moves | Saved boosts |
+|---|---|---|
+| Easy, player at "go fast" (23 m/s) | 27 of 60 | 2 of 60 |
+| Hard, player at "go fast" | 60 of 60 | 52 of 60 |
+| Hard, player flat out too (26 m/s) | 50 of 60 | 32 of 60 |
+
+Both practised at 19 to 23 m/s. Race speeds went up later, from 19 and 23 to 23 and 26, without training again.
+
+## Why those speeds
+
+An overtake adds 4 m/s, costs nothing and can be used again and again. At the old "go fast" of 19 m/s, a car that only
+overtook beat one cruising at 21 in 32 of 32 races. Now a car going flat out and one going fast with overtakes are close:
+36 wins to 44. At 28 m/s the engine has too little left to pass with, and on one trail the car in front halfway won all
+16 races. At equal speed, overtaking still beats doing nothing.
 
 ## Two rivals
 
-The game can also let both cars drive themselves. They then race at the same speed, 21 m/s give or take 0.4, so only their
-thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 156 times. Hard against itself is close to
-a coin toss: the first car won 46 of 80.
+The game can also let both cars drive themselves. They then race at the same speed, 24 m/s give or take 0.4, so only their
+thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 153 times. When hard raced itself, the first
+car won 53 of 80, so the first lane may be slightly better.
 
 ## Run it
 

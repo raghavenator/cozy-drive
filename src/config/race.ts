@@ -6,6 +6,11 @@ export const raceConfig = {
   lane: 1.7,
   /** Every car races with this engine, so the driver matters more than the car. */
   engine: { topSpeed: 30, reverseSpeed: 7.5, acceleration: 6, braking: 9.5, coasting: 1.1 },
+  /**
+   * "Go fast" and the most a car can be asked for. Slower than this, a free overtake beats any speed. Faster, the engine
+   * has too little left to pass with, and whoever leads halfway tends to win.
+   */
+  speeds: { fast: 23, fastest: 26 },
   /** 0..1, how well every car copes with rock and sand. */
   allTerrain: 1,
   /** Boosts per race, seconds each, and what one adds to the car's speed and push. */
@@ -26,10 +31,10 @@ export const raceConfig = {
   level: 3,
   /** Metres from the landmark that count as finished. */
   finish: 16,
-  /** How fast the rival cruises. The player can ask for anything from 4 to 23. */
-  rivalPace: { easy: 17, hard: 23 },
+  /** How fast the rival cruises. */
+  rivalPace: { easy: 21, hard: 26 },
   /** Two rivals race at one speed, so only their thinking differs. The luck of the day changes it by up to `duelLuck`. */
-  duelPace: 21,
+  duelPace: 24,
   duelLuck: 0.4,
   /** Seconds the second car gets to finish after the first. */
   graceTime: 15,

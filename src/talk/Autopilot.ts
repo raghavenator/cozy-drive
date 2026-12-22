@@ -27,7 +27,8 @@ export class Autopilot {
   private recovering = 0;
   private moves: Manoeuvre[] = [];
 
-  constructor(private readonly onArrive: (at: Destination) => void) {}
+  /** `speeds` replaces the usual "go fast" and top speed, for racing. */
+  constructor(private readonly onArrive: (at: Destination) => void, private readonly speeds: { fast: number; fastest: number } = c) {}
 
   reset(terrain: Terrain): void {
     this.mode = 'parked';
@@ -92,8 +93,8 @@ export class Autopilot {
 
   setSpeed(speed: Command['speed']): void {
     if (speed === 'none') return;
-    const next = speed === 'slower' || speed === 'faster' ? this.cruise * c[speed] : c[speed];
-    this.cruise = clamp(next, c.slowest, c.fastest);
+    const next = speed === 'slower' || speed === 'faster' ? this.cruise * c[speed] : speed === 'fast' ? this.speeds.fast : c[speed];
+    this.cruise = clamp(next, c.slowest, this.speeds.fastest);
   }
 
   keys(car: VehiclePhysics, terrain: Terrain, dt: number): DriveKeys {
