@@ -25,7 +25,7 @@ import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
 import { TitleScreen } from './ui/TitleScreen';
 import { TouchControls } from './ui/TouchControls';
-import { vehicles } from './vehicle';
+import { rivalOf, vehicles } from './vehicle';
 import { DriveInput, type DriveKeys } from './vehicle/DriveInput';
 import type { VehicleConfig } from './vehicle/types';
 import { VehicleModel } from './vehicle/VehicleModel';
@@ -151,6 +151,7 @@ export class Game {
       vehicles,
       onEnvironment: (env) => this.changeEnvironment(env),
       onVehicle: (vehicle) => this.changeVehicle(vehicle),
+      onRival: (vehicle) => this.changeRival(vehicle),
       onSettings: () => {
         saveSettings();
         this.applySettings();
@@ -343,8 +344,19 @@ export class Game {
     this.startDrive();
   }
 
+  /** Pick the second car in a race. Picking the first one swaps them. */
+  private changeRival(vehicle: VehicleConfig): void {
+    if (vehicle === this.vehicle) return this.changeVehicle(rivalOf(vehicle));
+    settings.rivalVehicle = vehicle.id;
+    saveSettings();
+    this.title.refresh(this.env, this.vehicle);
+  }
+
   private changeVehicle(vehicle: VehicleConfig): void {
     if (vehicle === this.vehicle) return;
+    // The other racer stays the same car, unless this one takes it. Then they swap.
+    const rival = rivalOf(this.vehicle);
+    settings.rivalVehicle = (rival === vehicle ? this.vehicle : rival).id;
     this.vehicle = vehicle;
     settings.vehicle = vehicle.id;
     saveSettings();

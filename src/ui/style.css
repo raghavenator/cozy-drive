@@ -729,48 +729,81 @@ body {
   cursor: pointer;
 }
 
-/* Only a race has another car. */
-.rivals {
+/* A race picks both cars here, side by side, instead of one further down. */
+.racers {
   display: none;
   flex: none;
-  align-items: center;
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   margin-top: 10px;
 }
 
-.title.race .rivals {
-  display: flex;
+.title.race .racers {
+  display: grid;
 }
 
-.rivals + .rivals {
-  margin-top: 6px;
+.title.race .which-car,
+.title.race .cars {
+  display: none;
 }
 
-.rivals span {
-  flex: none;
-  width: 58px;
-  font-size: 14px;
+.racer {
+  min-width: 0;
+  padding: 9px 8px 8px;
+  border-radius: 20px;
+  background: rgba(255, 246, 230, 0.13);
+}
+
+.title .racer h2 {
+  margin: 0 4px 7px;
+  font-size: 15px;
   font-weight: 800;
   white-space: nowrap;
 }
 
-.rivals button {
-  flex: 1;
-  padding: 8px 4px;
+.racer h2 small {
+  margin-left: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.racer div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.racer div + div {
+  margin-top: 5px;
+}
+
+.racer button {
+  min-width: 0;
+  padding: 7px 2px;
   border: 0;
-  border-radius: 13px;
+  border-radius: 12px;
   background: rgba(255, 246, 230, 0.13);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
-  white-space: nowrap;
   cursor: pointer;
 }
 
-.rivals button[aria-pressed='true'] {
+.racer button:hover {
+  background: rgba(255, 246, 230, 0.24);
+}
+
+.racer button[aria-pressed='true'] {
   background: var(--picked);
   color: var(--picked-ink);
+}
+
+.racer svg {
+  display: block;
+  width: min(100% - 6px, 72px);
+  margin: 0 auto 3px;
 }
 
 .title footer {
@@ -809,18 +842,6 @@ body {
   .title.race .cards small,
   .title.race .ai-drives small {
     display: none;
-  }
-
-  .title.race .rivals button {
-    padding-block: 4px;
-  }
-
-  .title.race .rivals {
-    margin-top: 7px;
-  }
-
-  .title.race .rivals + .rivals {
-    margin-top: 5px;
   }
 }
 
@@ -1823,6 +1844,24 @@ body:not(.touch) .touch-only {
   .card b {
     padding: 0 4px;
     font-size: 13.5px;
+  }
+
+  .racers {
+    gap: 8px;
+  }
+
+  .racer {
+    padding: 8px 6px 6px;
+    border-radius: 16px;
+  }
+
+  .racer div {
+    gap: 4px;
+  }
+
+  .racer button {
+    padding-inline: 0;
+    font-size: 12.5px;
   }
 
   /* Drive stays in reach while the choices scroll behind it. */

@@ -10,7 +10,7 @@ Pick one of six places and three cars, then drive a trail from A to a landmark a
 
 ![Typing to the car](docs/images/talk.jpg)
 
-Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you command one car against a rival that taught itself to race, command both, or watch two rivals race and see what each one is thinking. You can also bet BUX, pretend points, on who wins, with live odds from [a network that watched 9,000 races](training/predictor/README.md). A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
+Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you pick two cars, then command one against a rival that taught itself to race, command both, or watch two rivals race and see what each one is thinking. You can also bet BUX, pretend points, on who wins, with live odds from [a network that watched 9,000 races](training/predictor/README.md). A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
 
 ## Run it
 

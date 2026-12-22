@@ -31,13 +31,15 @@ export interface Settings {
   /** Last choices, by id. */
   environment: string;
   vehicle: string;
+  /** The second car in a race. */
+  rivalVehicle: string;
 }
 
 const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, bets: true, stickRight: false, environment: '', vehicle: '',
+  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, bets: true, stickRight: false, environment: '', vehicle: '', rivalVehicle: '',
 };
 
 /** Player choices, remembered between visits. */

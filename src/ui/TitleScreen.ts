@@ -2,7 +2,7 @@ import { type RaceDriver, settings } from '../core/settings';
 import type { EnvironmentConfig } from '../environments/types';
 import { rivalOf } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
-import { environmentArt, vehicleArt } from './cardArt';
+import { environmentArt, vehicleArt, vehicleClose } from './cardArt';
 import { icons } from './icons';
 
 export interface TitleHooks {
@@ -10,6 +10,8 @@ export interface TitleHooks {
   vehicles: VehicleConfig[];
   onEnvironment(env: EnvironmentConfig): void;
   onVehicle(vehicle: VehicleConfig): void;
+  /** The second car in a race. */
+  onRival(vehicle: VehicleConfig): void;
   onSettings(): void;
   onDrive(): void;
 }
@@ -23,11 +25,13 @@ const TAGLINES: Record<Mode, string> = {
   ai: 'You type, the AI drives.',
 };
 
+/** Said after "Car 1", so the short buttons below it are clear. */
+const DRIVERS: Record<RaceDriver, string> = { you: 'you drive', easy: 'easy rival', hard: 'hard rival' };
+
 /** First screen: pick a mode, a place and a car, with the last two shown live behind it. */
 export class TitleScreen {
   private readonly root = document.createElement('section');
   private readonly drive: HTMLButtonElement;
-  private vehicle: VehicleConfig | null = null;
   /** Remembered while the player looks at the other mode. */
   private aiDrive: AiDrive = settings.race ? 'race' : 'talk';
 
@@ -45,17 +49,22 @@ export class TitleScreen {
           <button class="card" data-ai="talk"><b>Single drive</b><small>Tell one car where to go</small></button>
           <button class="card" data-ai="race"><b>AI race</b><small>Two cars, one trail</small></button>
         </div>
-        ${(['own', 'rival'] as const).map((car) => `
-        <div class="rivals" role="group" data-driver="${car}">
-          <span></span>
-          <button data-car="${car}" data-level="you">You</button>
-          <button data-car="${car}" data-level="easy">Easy rival</button>
-          <button data-car="${car}" data-level="hard">Hard rival</button>
-        </div>`).join('')}
+        <div class="racers">${(['own', 'rival'] as const).map((car, i) => `
+          <div class="racer" role="group" aria-label="Car ${i + 1}">
+            <h2>Car ${i + 1}<small data-driver="${car}"></small></h2>
+            <div>${hooks.vehicles.map((v) => `
+              <button data-car="${car}" data-pick="${v.id}">${vehicleClose(v)}${v.name}</button>`).join('')}</div>
+            <div>
+              <button data-car="${car}" data-level="you">You</button>
+              <button data-car="${car}" data-level="easy" aria-label="Easy rival">Easy</button>
+              <button data-car="${car}" data-level="hard" aria-label="Hard rival">Hard</button>
+            </div>
+          </div>`).join('')}
+        </div>
         <h2>Where to?</h2>
         <div class="cards places">${hooks.environments.map((e) => `
           <button class="card" data-env="${e.id}">${environmentArt(e)}<b>${e.name}</b><small>${e.tagline}</small></button>`).join('')}</div>
-        <h2 data-car-heading></h2>
+        <h2 class="which-car">Which car?</h2>
         <div class="cards cars">${hooks.vehicles.map((v) => `
           <button class="card" data-vehicle="${v.id}">${vehicleArt(v)}<b>${v.name}</b><small>${v.tagline}</small></button>`).join('')}</div>
         <footer>
@@ -66,7 +75,8 @@ export class TitleScreen {
     parent.append(this.root);
     this.drive = this.root.querySelector('.drive')!;
     this.root.addEventListener('click', (e) => {
-      const card = (e.target as HTMLElement).closest<HTMLElement>('.card, [data-mode], [data-level]');
+      const card = (e.target as HTMLElement).closest<HTMLElement>('.card, [data-mode], [data-level], [data-pick]');
+      const picked = (id: string) => hooks.vehicles.find((v) => v.id === id)!;
       if (card?.dataset.mode) this.choose(card.dataset.mode as Mode);
       if (card?.dataset.ai) this.choose('ai', card.dataset.ai as AiDrive);
       if (card?.dataset.level) {
@@ -74,7 +84,8 @@ export class TitleScreen {
         this.choose('ai', 'race');
       }
       if (card?.dataset.env) hooks.onEnvironment(hooks.environments.find((v) => v.id === card.dataset.env)!);
-      if (card?.dataset.vehicle) hooks.onVehicle(hooks.vehicles.find((v) => v.id === card.dataset.vehicle)!);
+      if (card?.dataset.vehicle) hooks.onVehicle(picked(card.dataset.vehicle));
+      if (card?.dataset.pick) (card.dataset.car === 'own' ? hooks.onVehicle(picked(card.dataset.pick)) : hooks.onRival(picked(card.dataset.pick)));
     });
     const bets = this.root.querySelector<HTMLInputElement>('.bet-switch input')!;
     bets.checked = settings.bets;
@@ -101,7 +112,10 @@ export class TitleScreen {
   }
 
   refresh(env: EnvironmentConfig, vehicle: VehicleConfig): void {
-    this.vehicle = vehicle;
+    const racing = { own: vehicle.id, rival: rivalOf(vehicle).id };
+    for (const button of this.root.querySelectorAll<HTMLElement>('[data-pick]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.pick === racing[button.dataset.car as 'own' | 'rival']));
+    }
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-env], [data-vehicle]')) {
       const on = card.dataset.env === env.id || card.dataset.vehicle === vehicle.id;
       card.setAttribute('aria-pressed', String(on));
@@ -118,16 +132,8 @@ export class TitleScreen {
       button.setAttribute('aria-pressed', String(own ? own === mode : level ? level === settings[car as 'own' | 'rival'] : ai === this.aiDrive));
     }
     this.root.querySelector('header p')!.textContent = TAGLINES[mode];
-    this.root.querySelector('[data-car-heading]')!.textContent = settings.race && this.vehicle
-      ? `Which car? It races ${rivalOf(this.vehicle).name}`
-      : 'Which car?';
-    if (this.vehicle) {
-      const names = { own: this.vehicle.name, rival: rivalOf(this.vehicle).name };
-      for (const row of this.root.querySelectorAll<HTMLElement>('.rivals')) {
-        const name = names[row.dataset.driver as 'own' | 'rival'];
-        row.querySelector('span')!.textContent = name;
-        row.setAttribute('aria-label', `Who drives ${name}`);
-      }
+    for (const label of this.root.querySelectorAll<HTMLElement>('[data-driver]')) {
+      label.textContent = DRIVERS[settings[label.dataset.driver as 'own' | 'rival']];
     }
     const watching = settings.own !== 'you' && settings.rival !== 'you';
     this.drive.textContent = settings.race ? (watching ? 'Watch the race' : 'Race') : 'Drive';
