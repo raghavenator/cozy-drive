@@ -7,6 +7,7 @@ import { type Command, isEmpty, summarise } from '../talk/commands';
 import { RACE_EXAMPLES, START_EXAMPLES } from '../talk/examples';
 import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
+import { vehicleTile } from '../ui/cardArt';
 import { JACKPOT } from '../ui/jackpot';
 import { TalkBox } from '../ui/TalkBox';
 import { rivalOf, vehicles } from '../vehicle';
@@ -15,6 +16,9 @@ import type { VehicleModel } from '../vehicle/VehicleModel';
 import { VehicleModel as Model } from '../vehicle/VehicleModel';
 import { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Ground } from '../world/Ground';
+import { BetPanel } from './BetPanel';
+import { chance } from './Odds';
+import odds from './odds.json';
 import { Race, raceCar, type Racer } from './Race';
 import { RaceStrip } from './RaceStrip';
 import trained from './rival.json';
@@ -53,6 +57,11 @@ export class RaceMode {
   /** Makes each car's moves, or null for a car the player commands. */
   private minds: (Rival | null)[] = [null, null];
   private readonly thinking: RivalView[];
+  private readonly bets: BetPanel;
+  /** Betting is on for this race. */
+  private betting = false;
+  /** Milliseconds, when the odds are next due. */
+  private nextOdds = 0;
   /** Races started so far, so an answer that arrives late is dropped. */
   private round = 0;
 
@@ -62,6 +71,7 @@ export class RaceMode {
     this.rivalModel = new Model(this.rival);
     this.race = new Race([hooks.car, this.rivalCar]);
     this.strip = new RaceStrip(parent, () => this.nextView());
+    this.bets = new BetPanel(parent, () => (this.race.held = false));
     this.row.className = 'race-boxes';
     parent.append(this.row);
     this.boxes = ['the first car', 'the second car'].map((label, i) => {
@@ -117,13 +127,17 @@ export class RaceMode {
       this.thinking[i].show(mind.look(this.race, racers[i], terrain), true);
     });
     this.row.classList.toggle('duel', this.duel);
+    this.betting = settings.bets;
+    // Nobody has to say anything to two rivals, so give the player time to bet.
+    this.race.held = this.duel && this.betting;
+    this.nextOdds = 0;
+    this.bets.start(racers.map(({ car: { config } }) => config));
     this.showNote();
     this.hooks.model().update(car, 1, 0);
     this.rivalModel.update(this.rivalCar, 1, 0);
     this.strip.start(this.race);
     this.showWatching();
-    // Each car's box and dot wear its paint.
-    this.heads.forEach((head, i) => head.style.setProperty('--car', this.race.racers[i].car.config.colors.body));
+    this.heads.forEach((head, i) => (head.innerHTML = `${vehicleTile(racers[i].car.config)}<span></span>`));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
     racers.forEach((racer, i) => {
       const { name } = racer.car.config;
@@ -163,6 +177,7 @@ export class RaceMode {
     }
     this.spray.update(this.rivalCar, moving ? dt : 0, pixelHeight, light);
     this.strip.update(this.race, this.hooks.world().terrain.goal.z, this.bottom);
+    if (this.betting) this.showOdds();
     const { leader, clock } = this.race;
     this.race.racers.forEach((racer, i) => {
       const { car, time: done } = racer;
@@ -170,8 +185,24 @@ export class RaceMode {
       const speed = clock < 0 ? (racer.ready ? 'ready' : 'waiting for you') : `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
       const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
       const text = [car.config.name, this.duel && done === null ? LEVELS[i ? settings.rival : settings.own] : '', place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
-      if (this.heads[i].textContent !== text) this.heads[i].textContent = text;
+      const head = this.heads[i].lastElementChild!;
+      if (head.textContent !== text) head.textContent = text;
     });
+  }
+
+  private showOdds(): void {
+    const { race } = this;
+    const [first] = race.finished;
+    if (first) {
+      if (this.bets.bets.winner === null) this.bets.finish(race.racers.indexOf(first));
+      return;
+    }
+    const now = performance.now();
+    if (now < this.nextOdds) return;
+    this.nextOdds = now + 250;
+    const { terrain } = this.hooks.world();
+    const at = race.clock < 0 ? null : race.leader.car.position.z / terrain.goal.z;
+    this.bets.update(chance(odds, race, [settings.own, settings.rival], terrain), race.held, at);
   }
 
   /** Both cars, then each car on its own. */
@@ -195,7 +226,7 @@ export class RaceMode {
     return { cars: [first, second], solo: this.watching !== null, yaw: Math.atan2(route.xAt(z + 18) - route.xAt(z - 14), 32) };
   }
 
-  /** Winner's name, and both times. */
+  /** Winner's name, both times, and how the bets went. */
   get result(): [winner: string, details: string] {
     const [first, second] = this.race.finished;
     const other = this.race.racers.find((r) => r !== first)!;
@@ -204,7 +235,9 @@ export class RaceMode {
     const behind = second
       ? `${second.car.config.name} came in ${(second.time! - first.time!).toFixed(1)} s later.`
       : `${other.car.config.name} still had ${Math.round(left / 10) * 10} m to go.`;
-    return [first.car.config.name, `Finished in ${first.time!.toFixed(1)} s. ${behind}`];
+    if (this.betting) this.showOdds();
+    const bets = this.betting ? ` ${this.bets.summary}` : '';
+    return [first.car.config.name, `Finished in ${first.time!.toFixed(1)} s. ${behind}${bets}`.trim()];
   }
 
   setVisible(visible: boolean): void {
@@ -212,6 +245,7 @@ export class RaceMode {
     if (visible && !this.duel) this.brain.load();
     this.row.classList.toggle('shown', visible);
     this.strip.setVisible(visible);
+    this.bets.setVisible(visible && this.betting);
     for (const box of this.boxes) box.setVisible(visible);
   }
 
@@ -225,6 +259,11 @@ export class RaceMode {
 
   get top(): number {
     return Math.min(...this.boxes.map((box) => box.top));
+  }
+
+  /** Pixels the bets take from the bottom of a phone's screen. */
+  get betsHeight(): number {
+    return this.bets.height;
   }
 
   /** Two rivals, and the player just watches. */

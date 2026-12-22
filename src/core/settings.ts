@@ -24,6 +24,8 @@ export interface Settings {
   rival: RaceDriver;
   /** Show what the rival is thinking. */
   thoughts: boolean;
+  /** Show who is likely to win an AI race, and bet play money on it. */
+  bets: boolean;
   /** Touch screens: joystick under the right thumb, buttons on the left. */
   stickRight: boolean;
   /** Last choices, by id. */
@@ -35,7 +37,7 @@ const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, stickRight: false, environment: '', vehicle: '',
+  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, bets: true, stickRight: false, environment: '', vehicle: '',
 };
 
 /** Player choices, remembered between visits. */

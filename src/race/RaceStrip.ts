@@ -41,7 +41,8 @@ export class RaceStrip {
     this.big.classList.toggle('shown', visible);
   }
 
-  private ask({ racers }: Race): string {
+  private ask({ racers, held }: Race): string {
+    if (held) return 'Place your bets';
     const left = racers.filter((racer) => !racer.ready);
     if (left.length > 1) return 'Tell both cars how to race';
     return `${racers.some((racer) => racer.self) ? 'Tell' : 'Now tell'} ${left[0].car.config.name} how to race`;

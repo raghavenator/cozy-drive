@@ -60,6 +60,7 @@ export class TitleScreen {
           <button class="card" data-vehicle="${v.id}">${vehicleArt(v)}<b>${v.name}</b><small>${v.tagline}</small></button>`).join('')}</div>
         <footer>
           <button class="drive">Drive</button>
+          <label class="bet-switch"><input type="checkbox">Bet BUX on the race</label>
         </footer>
       </div>`;
     parent.append(this.root);
@@ -74,6 +75,12 @@ export class TitleScreen {
       }
       if (card?.dataset.env) hooks.onEnvironment(hooks.environments.find((v) => v.id === card.dataset.env)!);
       if (card?.dataset.vehicle) hooks.onVehicle(hooks.vehicles.find((v) => v.id === card.dataset.vehicle)!);
+    });
+    const bets = this.root.querySelector<HTMLInputElement>('.bet-switch input')!;
+    bets.checked = settings.bets;
+    bets.addEventListener('change', () => {
+      settings.bets = bets.checked;
+      hooks.onSettings();
     });
     this.drive.addEventListener('click', () => hooks.onDrive());
   }

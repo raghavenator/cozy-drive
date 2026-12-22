@@ -33,6 +33,16 @@ const auroraArt = (low: string, high: string) => `
   <path d="M-5 34 Q30 18 70 32 T165 20" fill="none" stroke="${high}" stroke-width="16" opacity="0.28"/>
   <path d="M-5 40 Q30 24 70 38 T165 26" fill="none" stroke="${low}" stroke-width="6" opacity="0.75"/>`;
 
+/** The drawing cropped to the car, for small sizes. Twice as wide as it is high. */
+export function vehicleClose(vehicle: VehicleConfig): string {
+  return vehicleArt(vehicle).replace('0 0 160 72', '20 7 122 61');
+}
+
+/** The same drawing, small and on a pale tile, so it stands out on anything. */
+export function vehicleTile(vehicle: VehicleConfig): string {
+  return `<span class="car-tile">${vehicleClose(vehicle)}</span>`;
+}
+
 /** Side view of a car, drawn from the same outline the 3D model uses. */
 export function vehicleArt({ shape: s, colors: c }: VehicleConfig): string {
   const x = (z: number) => (80 + z * 27).toFixed(1);

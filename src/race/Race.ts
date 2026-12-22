@@ -48,6 +48,8 @@ export class Race {
   readonly racers: readonly [Racer, Racer];
   /** Seconds since the start, negative before it. Stands still until both cars are ready. */
   clock = -c.countdown;
+  /** Stands at the start until this is cleared, so there is time to place bets. */
+  held = false;
   /** Finished, in order. */
   readonly finished: Racer[] = [];
 
@@ -64,6 +66,7 @@ export class Race {
 
   start(terrain: Terrain, z = 0): void {
     this.clock = -c.countdown;
+    this.held = false;
     this.finished.length = 0;
     const { route } = terrain;
     const yaw = Math.atan2(route.xAt(z + 4) - route.xAt(z), 4);
@@ -101,9 +104,9 @@ export class Race {
     }
   }
 
-  /** Still waiting for one of the cars to be told how to race. */
+  /** Still waiting for the go-ahead, or for one of the cars to be told how to race. */
   get waiting(): boolean {
-    return this.clock < 0 && !this.racers.every((racer) => racer.ready);
+    return this.clock < 0 && (this.held || !this.racers.every((racer) => racer.ready));
   }
 
   /** Before the start, after a car has obeyed `command`: is that a way to race? Returns false if it would not head for the finish. */

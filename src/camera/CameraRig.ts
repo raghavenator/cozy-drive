@@ -22,7 +22,7 @@ export class CameraRig {
   race: { cars: [Object3D, Object3D]; yaw: number; solo: boolean } | null = null;
   /** Share of the screen's height, from the top, that message boxes cover. The view moves down to clear them. */
   covered = 0;
-  /** The same from the bottom, for two rivals' thoughts side by side. The view moves up. */
+  /** The same from the bottom, for bets on phones and two rivals' thoughts on computers. The view moves up. */
   coveredBelow = 0;
   private lowered = 0;
   private readonly raceView = { gap: 0, x: 0, y: 0, z: 0, yaw: 0, fresh: true };
@@ -140,7 +140,7 @@ export class CameraRig {
     const usual = this.race ? cameraConfig.race.screenY : cameraConfig.chase.screenY;
     // Below the race strip and above the boxes.
     const up = this.coveredBelow > 0 ? clamp((1.1 - this.coveredBelow) / 2 - usual, -0.32, 0) : 0;
-    const want = !driving ? 0 : this.covered > 0 ? clamp((1 + this.covered) / 2 - usual, 0, 0.32) : up;
+    const want = !driving ? 0 : this.covered > 0 ? clamp((1 + this.covered - this.coveredBelow) / 2 - usual, -0.2, 0.32) : up;
     this.lowered = damp(this.lowered, want, 4, dt);
     const { camera } = this;
     if (Math.abs(this.lowered) < 0.002) camera.clearViewOffset();

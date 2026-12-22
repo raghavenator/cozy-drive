@@ -211,7 +211,8 @@ export class Game {
     // On phones the message boxes are at the top, in front of the view.
     const touch = document.body.classList.contains('touch');
     this.rig.covered = touch ? Math.max(this.talk.bottom, this.race.bottom) / window.innerHeight : 0;
-    this.rig.coveredBelow = !touch && this.racing && this.race.wideOpen ? 1 - this.race.top / window.innerHeight : 0;
+    const below = !this.racing ? 0 : touch ? this.race.betsHeight : this.race.wideOpen ? window.innerHeight - this.race.top : 0;
+    this.rig.coveredBelow = below / window.innerHeight;
     if (!this.menu.open) this.rig.update(car, this.physics, dt);
     this.updateLight(dt);
     this.sky.update(this.renderer, this.time, dt, camera.position, car.position);
