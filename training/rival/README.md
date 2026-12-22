@@ -32,7 +32,7 @@ Share of 40 check races won during training (run 0):
 
 Final exam (`exam.ts`): new races on the game's exact ground, at equal speed, on the five trails it practised on.
 
-| Opponent | Run 0, used in the game | Run 1 | Run 2 |
+| Opponent | Run 0, the game's first hard rival | Run 1 | Run 2 |
 |---|---|---|---|
 | Never makes a move | 60/60 | 60/60 | 60/60 |
 | Random moves | 60/60 | 60/60 | 59/60 |
@@ -46,6 +46,21 @@ boulders lay on that trail. AI mode now clears them.)
 - It found out by itself that boosts are worth most at the end.
 - An untrained network already beats the weaker opponents fairly often, because almost any moves beat none.
 - The opponents are programs. How it does against people has not been measured.
+
+## More practice at today's speeds
+
+The game's races later became faster, so run 0 carried on for 11,520 more races at 22 to 26 m/s (`train.ts` with `more`).
+More than that did not help: of 40 check races against saved boosts it won 19 at the start, 24 after 11,520 races and 23 after 23,040.
+The new network against the old one, 200 races on each trail (`compare.ts`):
+
+| | New | Old |
+|---|---|---|
+| Against each other, all six trails | 651 of 1,200 | 549 of 1,200 |
+| Against saved boosts, the five practice trails | 621 of 1,000 | 589 of 1,000 |
+| Against saved boosts, the desert | 100 of 200 | 133 of 200 |
+
+So it is a little better where it practised and worse on the desert, which it never sees in practice. It is now the hard
+rival. With 16 races a trail the two looked the same: small differences need many races.
 
 ## Looking inside
 
@@ -61,9 +76,9 @@ looks at one thing at a time, so it can miss reasons that only work together.
 | | Hard | Easy |
 |---|---|---|
 | Boosts used | 80 | 80 |
-| Main reason for boosting | distance left, 80 of 80 | its own boosts left (48%), if it is already passing (33%), the gap (20%) |
-| Metres to go when boosting, middle value | 130 | 970 |
-| Earliest and latest boost, metres to go | 175 and 47 | 1,578 and 432 |
+| Main reason for boosting | distance left, 80 of 80 | its own boosts left (34%), if it is already passing (30%), the gap (36%) |
+| Metres to go when boosting, middle value | 145 | 827 |
+| Earliest and latest boost, metres to go | 181 and 58 | 1,552 and 226 |
 
 So the extra training taught it one thing above all: when to boost.
 
@@ -72,7 +87,7 @@ So the extra training taught it one thing above all: when to boost.
 | Level | Network | Cruising speed |
 |---|---|---|
 | Easy | run 0 after 5,760 races | 21 m/s |
-| Hard | run 0 after 34,560 races | 26 m/s, the most a player can ask for |
+| Hard | run 0 after 46,080 races | 26 m/s, the most a player can ask for |
 
 So the levels differ in speed as well as in skill. Races on five trails:
 
@@ -80,9 +95,9 @@ So the levels differ in speed as well as in skill. Races on five trails:
 |---|---|---|
 | Easy, player at "go fast" (23 m/s) | 27 of 60 | 2 of 60 |
 | Hard, player at "go fast" | 60 of 60 | 52 of 60 |
-| Hard, player flat out too (26 m/s) | 50 of 60 | 32 of 60 |
+| Hard, player flat out too (26 m/s) | 54 of 60 | 32 of 60 |
 
-Both practised at 19 to 23 m/s. Race speeds went up later, from 19 and 23 to 23 and 26, without training again.
+Easy practised at 19 to 23 m/s, before race speeds went up.
 
 ## Why those speeds
 
@@ -94,8 +109,8 @@ overtook beat one cruising at 21 in 32 of 32 races. Now a car going flat out and
 ## Two rivals
 
 The game can also let both cars drive themselves. They then race at the same speed, 24 m/s give or take 0.4, so only their
-thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 153 times. When hard raced itself, the first
-car won 53 of 80, so the first lane may be slightly better.
+thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 154 times. When hard raced itself, the first
+car won 49 of 80.
 
 ## Run it
 
@@ -105,5 +120,7 @@ node training/models/rival-train.mjs 0 60
 npx rolldown training/rival/exam.ts --platform node -f esm -o training/models/rival-exam.mjs
 node training/models/rival-exam.mjs 0 training/models/rival-0.json:-1
 ```
+
+`node training/models/rival-train.mjs 10 40 more` carries on from the hard rival in the game.
 
 The game reads the two chosen networks from `src/race/rival.json`.

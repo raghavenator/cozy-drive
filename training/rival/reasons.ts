@@ -18,7 +18,7 @@ function races(me: Driver) {
     if (trailName(trail) === 'desert-mesas') continue;
     // Once from each lane.
     names.forEach((name, i) => [0, 1].forEach((k) =>
-      raceOnce({ trail, paces: [21, 21], cars: [(i + k) % 3, (i + k + 1) % 3], seed: 700_000 + trail * 10 + i * 2 + k }, k ? [drivers[name], me] : [me, drivers[name]])));
+      raceOnce({ trail, paces: [24, 24], cars: [(i + k) % 3, (i + k + 1) % 3], seed: 700_000 + trail * 10 + i * 2 + k }, k ? [drivers[name], me] : [me, drivers[name]])));
   }
 }
 

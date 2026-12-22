@@ -5,10 +5,13 @@
  * changes that did better (an "evolution strategy").
  *
  *   npx rolldown training/rival/train.ts --platform node -f esm -o training/models/rival-train.mjs
- *   node training/models/rival-train.mjs <run number> <rounds>
+ *   node training/models/rival-train.mjs <run number> <rounds> [more]
+ *
+ * With `more` it carries on from the game's hard rival instead of starting from nothing, in smaller steps.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
+import rivals from '../../src/race/rival.json';
 import { WEIGHTS } from '../../src/race/RivalBrain';
 import { type Driver, drivers, raceOnce, randomFrom, type Setup, trained, trailName, TRAILS } from './practice';
 
@@ -16,8 +19,9 @@ const WORKERS = 8;
 /** Changed copies per round, half of them the exact opposite of the other half. */
 const COPIES = 48;
 const RACES = 12;
-const CHANGE = 0.15;
-const LEARN = 0.06;
+const MORE = process.argv[4] === 'more';
+const CHANGE = MORE ? 0.1 : 0.15;
+const LEARN = MORE ? 0.03 : 0.06;
 
 /** The desert climb is kept out, to see how the rival copes with a trail it has never raced. */
 const PRACTICE = Array.from({ length: TRAILS }, (_, i) => i).filter((i) => trailName(i) !== 'desert-mesas');
@@ -60,7 +64,7 @@ if (!isMainThread) {
     const results = await Promise.all(names.flatMap((name, n) => [0, 1].map(async (half) => {
       const races = Array.from({ length: 20 }, (_, k): Race => {
         const i = k + half * 20;
-        const setup: Setup = { trail: PRACTICE[i % PRACTICE.length], paces: [21, 20.5 + (i % 3) * 0.5], cars: [i % 3, (i + 1 + (i >> 3) % 2) % 3], seed: 50_000 + i };
+        const setup: Setup = { trail: PRACTICE[i % PRACTICE.length], paces: [24, 23.5 + (i % 3) * 0.5], cars: [i % 3, (i + 1 + (i >> 3) % 2) % 3], seed: 50_000 + i };
         return i % 2 ? { setup, first: 'me', second: name } : { setup: { ...setup, paces: [setup.paces[1], setup.paces[0]] }, first: name, second: 'me' };
       });
       const gaps = await hold(races, { me: brain }, workers[n * 2 + half]);
@@ -69,7 +73,7 @@ if (!isMainThread) {
     return names.map((_, n) => (results[n * 2] + results[n * 2 + 1]) / 40);
   };
 
-  const mean = new Float32Array(WEIGHTS).map(() => normal() * 0.1);
+  const mean = new Float32Array(WEIGHTS).map((_, k) => (MORE ? rivals.hard[k] : normal() * 0.1));
   const m = new Float32Array(WEIGHTS), v = new Float32Array(WEIGHTS);
   const past: Float32Array[] = [mean.slice()];
   const saved: { round: number; races: number; wins: number[]; weights: number[] }[] = [];
@@ -88,7 +92,7 @@ if (!isMainThread) {
     // Every copy gets the same races, so luck does not decide which change looks good.
     const opponents: Record<string, Float32Array> = {};
     const plan = Array.from({ length: RACES }, (_, i) => {
-      const pace = 19 + random() * 4;
+      const pace = 22 + random() * 4;
       let name = pick(SPARRING);
       if (name === 'self') opponents[(name = `past${i}`)] = random() < 0.5 ? mean.slice() : pick(past);
       const a = Math.floor(random() * 3);
