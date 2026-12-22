@@ -26,7 +26,9 @@ const BOULDER_GAP = 13;
 /** An uphill trail of steep pitches and rests, with an obstacle every so often. */
 export class Climb {
   readonly obstacles: Obstacle[] = [];
-  readonly boulders: Boulder[] = [];
+  /** True takes the boulders off the trail, for cars that drive themselves. */
+  cleared = false;
+  private readonly placed: Boulder[] = [];
 
   constructor(
     private readonly config: ClimbConfig,
@@ -56,9 +58,14 @@ export class Climb {
         const slope = (xAt(at + 2) - xAt(at - 2)) / 4;
         const across = Math.sqrt(1 + slope * slope);
         // Step square to the trail, not along x.
-        this.boulders.push({ x: xAt(at) + side / across, z: at - (side * slope) / across, radius: 0.8 + random() * 0.25, side });
+        this.placed.push({ x: xAt(at) + side / across, z: at - (side * slope) / across, radius: 0.8 + random() * 0.25, side });
       }
     }
+  }
+
+  /** The boulders on the trail now. */
+  get boulders(): readonly Boulder[] {
+    return this.cleared ? [] : this.placed;
   }
 
   /** Metres climbed by this point. */

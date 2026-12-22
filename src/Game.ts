@@ -193,6 +193,8 @@ export class Game {
 
     // Photo mode and the menu freeze the car but not the sky or the wind.
     const moving = !this.rig.photoMode && !this.menu.open;
+    // Boulders are for people to weave through. In AI mode they only hold the cars up.
+    this.world.clearTrail(settings.talk || settings.race);
     let alpha = 1;
     if (moving) {
       alpha = this.clock.advance(dt, (step) => this.simulate(step));

@@ -69,6 +69,13 @@ export class World {
     for (const landmark of this.landmarks) landmark.update(time);
   }
 
+  /** Take the boulders off a climb, or put them back. */
+  clearTrail(cleared: boolean): void {
+    if (!this.boulders) return;
+    this.terrain.climb!.cleared = cleared;
+    this.boulders.visible = !cleared;
+  }
+
   /** Things the car should nudge against near a point. */
   forEachSolid(x: number, z: number, visit: (solid: Solid) => void): void {
     this.foliage.forEachSolid(x, z, 5, visit);

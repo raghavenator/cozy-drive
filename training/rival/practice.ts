@@ -46,6 +46,8 @@ const trails: { terrain: Terrain; quick: HeightGround }[] = [];
 function trail(i: number) {
   if (!trails[i]) {
     const terrain = new Terrain(environments[i], environments[i].trail.seed);
+    // As in the game's AI mode.
+    if (terrain.climb) terrain.climb.cleared = true;
     trails[i] = { terrain, quick: remembered(terrain) };
   }
   return trails[i];
@@ -125,7 +127,6 @@ export function raceOnce(setup: Setup, pair: [Driver, Driver], used?: number[]):
       });
     }
     race.step(DT, terrain, (car) => {
-      for (const rock of terrain.climb?.boulders ?? []) car.pushFrom(rock.x, rock.z, rock.radius);
       const edge = terrain.edgeSolid(car.position.x, car.position.z);
       if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
     });

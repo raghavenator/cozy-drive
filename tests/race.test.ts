@@ -15,6 +15,7 @@ const DT = 1 / 120;
 
 describe.each(environments.map((env) => [env.id, env] as const))('race in %s', (_, env) => {
   const terrain = new Terrain(env, env.trail.seed);
+  if (terrain.climb) terrain.climb.cleared = true;
 
   it.each([[0, 1], [1, 2], [2, 0]])('cars %i and %i both finish flat out, close together', (a, b) => {
     const cars = [a, b].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
@@ -28,20 +29,19 @@ describe.each(environments.map((env) => [env.id, env] as const))('race in %s', (
     }
     while (race.finished.length < 2 && race.clock < 300) {
       race.step(DT, terrain, (car) => {
-        for (const rock of terrain.climb?.boulders ?? []) car.pushFrom(rock.x, rock.z, rock.radius);
         const edge = terrain.edgeSolid(car.position.x, car.position.z);
         if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
       });
     }
     const [first, second] = race.finished;
     expect(race.finished.length).toBe(2);
-    // Boulders can hold one car up on the climb.
-    expect(second.time! - first.time!).toBeLessThan(terrain.climb ? 40 : 4);
+    expect(second.time! - first.time!).toBeLessThan(terrain.climb ? 8 : 4);
   });
 });
 
 describe.each(environments.map((env) => [env.id, env] as const))('racing moves in %s', (_, env) => {
   const terrain = new Terrain(env, env.trail.seed);
+  if (terrain.climb) terrain.climb.cleared = true;
 
   /** Both cars rolling at the same pace, the second one `gap` metres behind. */
   function setUp(gap: number) {
@@ -230,4 +230,15 @@ describe('the rival', () => {
     expect(moves.filter((move) => move === 'boost').length).toBeLessThanOrEqual(2);
     expect(other.boosts).toBe(2);
   });
+});
+
+it('clears the boulders off the desert trail for AI mode, and puts them back', () => {
+  const env = environments.find((e) => e.trail.climb)!;
+  const { climb } = new Terrain(env, env.trail.seed);
+  const before = climb!.boulders.length;
+  expect(before).toBeGreaterThan(0);
+  climb!.cleared = true;
+  expect([climb!.boulders.length, climb!.lineAt(climb!.obstacles.find((o) => o.kind === 'boulders')!.z)]).toEqual([0, 0]);
+  climb!.cleared = false;
+  expect(climb!.boulders.length).toBe(before);
 });

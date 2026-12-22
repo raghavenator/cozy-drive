@@ -40,7 +40,8 @@ Final exam (`exam.ts`): new races on the game's exact ground, at equal speed, on
 | Saves its boosts for the end, the best one written by hand | 41/60 | 39/60 | 41/60 |
 | Copycat, never met in training | 60/60 | 60/60 | 60/60 |
 
-On the desert climb, which it never practised on, run 0 won 32 of 40.
+On the desert climb, which it never practised on, run 0 won 37 of 40. (It was 32 of 40 when
+boulders lay on that trail. AI mode now clears them.)
 
 - It found out by itself that boosts are worth most at the end.
 - An untrained network already beats the weaker opponents fairly often, because almost any moves beat none.
