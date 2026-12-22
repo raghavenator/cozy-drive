@@ -1,8 +1,10 @@
+import { saveSettings, settings } from '../core/settings';
 import { vehicleTile } from '../ui/cardArt';
 import { jackpot } from '../ui/jackpot';
 import { onTap } from '../ui/onTap';
+import type { BetResult } from '../ui/Winnings';
 import type { VehicleConfig } from '../vehicle/types';
-import { Bets, START_BUX } from './Bets';
+import { Bets } from './Bets';
 import { OddsChart } from './OddsChart';
 
 const STAKES = [10, 25, 50];
@@ -12,6 +14,7 @@ export class BetPanel {
   bets = new Bets();
   private readonly root = document.createElement('section');
   private readonly purse: HTMLElement;
+  private readonly best: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly stakes: HTMLButtonElement[];
   private readonly sides: HTMLButtonElement[];
@@ -20,6 +23,8 @@ export class BetPanel {
   private readonly go: HTMLButtonElement;
   private readonly chart = new OddsChart();
   private names = ['', ''];
+  /** This race's bets won more than any before. */
+  private record = false;
   /** BUX per bet, or null for everything. */
   private stake: number | null = STAKES[1];
 
@@ -27,7 +32,7 @@ export class BetPanel {
     this.root.className = 'bets';
     this.root.setAttribute('aria-label', 'Bets');
     this.root.innerHTML = `
-      <header><b>Who will win?</b><span class="purse"></span></header>
+      <header><b>Who will win?</b><small></small><span class="purse"></span></header>
       <div class="odds" role="img"><i data-car="0"></i><b></b><b></b><i data-car="1"></i></div>
       <div class="stakes" role="group" aria-label="BUX per bet">${[...STAKES, 'All'].map((s) => `<button type="button">${s}</button>`).join('')}</div>
       <div class="sides"><button type="button"></button><button type="button"></button></div>
@@ -37,6 +42,7 @@ export class BetPanel {
     this.root.querySelector('.odds')!.after(this.chart.canvas);
     const all = (selector: string) => [...this.root.querySelectorAll<HTMLButtonElement>(`${selector} button`)];
     this.purse = this.root.querySelector('.purse')!;
+    this.best = this.root.querySelector('header small')!;
     this.bar = this.root.querySelector('.odds')!;
     this.stakes = all('.stakes');
     this.sides = all('.sides');
@@ -69,6 +75,7 @@ export class BetPanel {
   /** A fresh purse for a new race. */
   start(cars: VehicleConfig[]): void {
     this.bets = new Bets();
+    this.record = false;
     this.names = cars.map(({ name }) => name);
     this.chart.start(cars);
     cars.forEach((car, i) => {
@@ -88,9 +95,16 @@ export class BetPanel {
 
   finish(winner: number): void {
     this.bets.settle(winner);
+    const { won, placed } = this.bets;
+    this.record = placed > 0 && won > settings.bestWin;
+    if (this.record) {
+      settings.bestWin = won;
+      saveSettings();
+    }
     this.chart.add(1, winner ? 0 : 1);
     this.go.hidden = true;
     this.show();
+    if (won > 0) jackpot(this.result, 'coins');
   }
 
   /** Pixels it takes from the bottom of a phone's screen. */
@@ -103,11 +117,10 @@ export class BetPanel {
     this.root.inert = !visible;
   }
 
-  /** How the bets went, for the card at the end. */
-  get summary(): string {
-    const { bux, placed } = this.bets;
-    if (!placed) return '';
-    return bux > START_BUX ? `You turned ${START_BUX} BUX into ${bux}!` : bux < START_BUX ? `You're left with ${bux} of ${START_BUX} BUX.` : `You still have your ${START_BUX} BUX.`;
+  /** How the bets went, or null if there were none. */
+  get outcome(): BetResult | null {
+    const { won, placed } = this.bets;
+    return placed ? { won, best: settings.bestWin, record: this.record } : null;
   }
 
   private get amount(): number {
@@ -120,6 +133,7 @@ export class BetPanel {
     const first = Math.round(bets.price[0] * 100);
     const percent = [first, 100 - first];
     put(this.purse, `${bets.bux} BUX`);
+    put(this.best, settings.bestWin > 0 ? `Best win +${settings.bestWin}` : '');
     this.root.classList.toggle('over', over);
     this.bar.style.setProperty('--share', `${over ? (bets.winner ? 0 : 100) : first}%`);
     this.bar.setAttribute('aria-label', names.map((name, i) => `${name} ${percent[i]}%`).join(', '));
@@ -136,7 +150,7 @@ export class BetPanel {
       label(button, `Sell for ${bets.value(car)}`, `or win ${pays}`, `Sell your bet on ${names[car]} for ${bets.value(car)} BUX. It cost ${bets.paid[car]} and pays ${pays} if it wins`);
     });
     this.result.hidden = !over;
-    if (over) put(this.result, this.summary || 'No bets this time.');
+    if (over) put(this.result, bets.placed ? (bets.won < 0 ? `You lost ${-bets.won} BUX` : `You won ${bets.won} BUX${bets.won ? '!' : ''}`) : 'No bets this time.');
   }
 }
 

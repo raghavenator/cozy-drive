@@ -1,4 +1,4 @@
-/** Play money for one race. Nothing is kept afterwards, and it is worth nothing. */
+/** Play money for one race. It is worth nothing, and only the best win is remembered. */
 export const START_BUX = 100;
 /** A bet always has something to win, and something to lose. */
 const SURE = 0.98;
@@ -17,6 +17,11 @@ export class Bets {
   winner: number | null = null;
   /** Bets placed this race. */
   placed = 0;
+
+  /** BUX won so far, or lost if below 0. */
+  get won(): number {
+    return this.bux - START_BUX;
+  }
 
   /** `first` is the first car's chance of winning. */
   setChance(first: number): void {

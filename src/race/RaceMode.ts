@@ -10,6 +10,7 @@ import { type CarHooks, obey } from '../talk/obey';
 import { vehicleTile } from '../ui/cardArt';
 import { JACKPOT } from '../ui/jackpot';
 import { TalkBox } from '../ui/TalkBox';
+import type { BetResult } from '../ui/Winnings';
 import { rivalOf, vehicles } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
 import type { VehicleModel } from '../vehicle/VehicleModel';
@@ -227,7 +228,7 @@ export class RaceMode {
   }
 
   /** Winner's name, both times, and how the bets went. */
-  get result(): [winner: string, details: string] {
+  get result(): [winner: string, details: string, bets: BetResult | null] {
     const [first, second] = this.race.finished;
     const other = this.race.racers.find((r) => r !== first)!;
     const { goal } = this.hooks.world().terrain;
@@ -236,8 +237,7 @@ export class RaceMode {
       ? `${second.car.config.name} came in ${(second.time! - first.time!).toFixed(1)} s later.`
       : `${other.car.config.name} still had ${Math.round(left / 10) * 10} m to go.`;
     if (this.betting) this.showOdds();
-    const bets = this.betting ? ` ${this.bets.summary}` : '';
-    return [first.car.config.name, `Finished in ${first.time!.toFixed(1)} s. ${behind}${bets}`.trim()];
+    return [first.car.config.name, `Finished in ${first.time!.toFixed(1)} s. ${behind}`, this.betting ? this.bets.outcome : null];
   }
 
   setVisible(visible: boolean): void {

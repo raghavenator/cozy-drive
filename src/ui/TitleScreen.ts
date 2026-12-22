@@ -69,7 +69,7 @@ export class TitleScreen {
           <button class="card" data-vehicle="${v.id}">${vehicleArt(v)}<b>${v.name}</b><small>${v.tagline}</small></button>`).join('')}</div>
         <footer>
           <button class="drive">Drive</button>
-          <label class="bet-switch"><input type="checkbox">Bet BUX on the race</label>
+          <label class="bet-switch"><input type="checkbox"><span>Bet BUX on the race<small></small></span></label>
         </footer>
       </div>`;
     parent.append(this.root);
@@ -135,6 +135,7 @@ export class TitleScreen {
     for (const label of this.root.querySelectorAll<HTMLElement>('[data-driver]')) {
       label.textContent = DRIVERS[settings[label.dataset.driver as 'own' | 'rival']];
     }
+    this.root.querySelector('.bet-switch small')!.textContent = settings.bestWin > 0 ? `Your best win: +${settings.bestWin} BUX` : '';
     const watching = settings.own !== 'you' && settings.rival !== 'you';
     this.drive.textContent = settings.race ? (watching ? 'Watch the race' : 'Race') : 'Drive';
   }

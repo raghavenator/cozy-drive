@@ -99,10 +99,10 @@ export function showFor(text: string): keyof typeof shows {
 }
 
 /** Casino lights: bulbs race round the button and bits fly out of it, to suit what it says. Drawn on top, so nothing cuts it off. */
-export function jackpot(button: HTMLElement): void {
+export function jackpot(button: HTMLElement, kind = showFor(button.textContent!)): void {
   const { left, top, width, height } = button.getBoundingClientRect();
   if (!width) return;
-  const show: Show = shows[showFor(button.textContent!)];
+  const show: Show = shows[kind];
   const root = document.createElement('div');
   root.className = 'jackpot';
   root.setAttribute('aria-hidden', 'true');

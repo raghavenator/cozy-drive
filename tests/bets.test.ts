@@ -18,6 +18,7 @@ describe('bets', () => {
     expect(bets.bux).toBe(60);
     bets.settle(1);
     expect(bets.bux).toBe(160);
+    expect(bets.won).toBe(60);
   });
 
   it('sells for what the shares are worth now', () => {

@@ -172,6 +172,47 @@ body {
   font-size: 17px;
 }
 
+.winnings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: fit-content;
+  min-width: 250px;
+  box-sizing: border-box;
+  margin: 0 auto 15px;
+  padding: 6px 26px 10px;
+  border-radius: 20px;
+  background: rgba(255, 246, 230, 0.13);
+}
+
+.winnings b {
+  font-size: 34px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.winnings small {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.winnings.won {
+  background: #33241d;
+  color: #ffd98a;
+}
+
+.winnings.won b {
+  font-size: 54px;
+  line-height: 1.1;
+}
+
+.winnings.record {
+  background: #ffd24a;
+  color: #46290f;
+}
+
 .arrival div {
   display: flex;
   flex-wrap: wrap;
@@ -715,6 +756,13 @@ body {
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.bet-switch small {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
 }
 
 .title.race .bet-switch {
@@ -1493,6 +1541,18 @@ body:not(.touch) .touch-only {
   font-size: 15px;
 }
 
+.bets header small {
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.touch .bets header small {
+  display: none;
+}
+
 .bets .purse {
   color: #ffd98a;
   font-size: 19px;
@@ -1907,6 +1967,10 @@ body:not(.touch) .touch-only {
     padding: 16px 14px 18px;
   }
 
+  .winnings.won b {
+    font-size: 44px;
+  }
+
   .arrival button {
     flex: 1 1 40%;
     padding: 12px 8px;
@@ -1994,6 +2058,18 @@ body:not(.touch) .touch-only {
   .arrival p {
     margin-bottom: 8px;
     font-size: 15px;
+  }
+
+  .winnings {
+    flex-direction: row;
+    gap: 16px;
+    margin-bottom: 9px;
+    padding: 3px 20px 4px;
+  }
+
+  .winnings b,
+  .winnings.won b {
+    font-size: 30px;
   }
 }
 

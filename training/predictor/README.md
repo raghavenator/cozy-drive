@@ -40,8 +40,8 @@ For betting, the percentage matters more than the pick. When it says 75%, that c
 
 ## How the betting works
 
-You start each race with 100 BUX, and nothing carries over. A share in a car pays 1 BUX if it wins. Its price is the
-car's chance, kept between 2% and 98%. So 25 BUX on a car with a 50% chance pays 50. You can sell before the finish at the
+You start each race with 100 BUX, and none carry over. The game only remembers your best win. A share in a car
+pays 1 BUX if it wins. Its price is the car's chance, kept between 2% and 98%. So 25 BUX on a car with a 50% chance pays 50. You can sell before the finish at the
 current price. There is no house cut, and your bets do not move the price.
 
 `src/race/Odds.ts` is the network, `Bets.ts` the rules, `BetPanel.ts` the screen and `OddsChart.ts` the chart.
