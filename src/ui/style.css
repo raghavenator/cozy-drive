@@ -1875,7 +1875,7 @@ body:not(.touch) .touch-only {
 
 .touch .thinking:not(.closed) .moves {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1.3fr 0.9fr 1.1fr 0.8fr;
   gap: 6px;
   margin-top: 7px;
 }
@@ -1888,6 +1888,7 @@ body:not(.touch) .touch-only {
   font-size: 14px;
   font-weight: 800;
   text-align: center;
+  white-space: nowrap;
 }
 
 .thinking .moves .on {

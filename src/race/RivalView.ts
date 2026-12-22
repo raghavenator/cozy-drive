@@ -6,7 +6,9 @@ const WIDTH = 520;
 const HEIGHT = 262;
 const FOR = '#6fe0df';
 const AGAINST = '#ff7d8c';
-const DOING: Record<Choice, string> = { wait: 'Waiting', boost: 'Boost', overtake: 'Overtake', block: 'Block' };
+const DOING: Record<Choice, string> = { wait: 'Keep going', boost: 'Boost', overtake: 'Overtake', block: 'Block' };
+/** While it keeps going: the move it liked next best, and left alone. */
+const LEAVING: Record<Choice, string> = { wait: '', boost: 'Saving its boost', overtake: 'Not overtaking', block: 'Not blocking' };
 /** Decisions for which a move stays on show, so it can be read. */
 const HOLD = 5;
 
@@ -60,14 +62,14 @@ export class RivalView {
     if (thought === this.latest) return;
     this.latest = thought;
     const { choice, instead, reason, scores, can } = thought;
-    if (choice !== 'wait' && !early) this.held = { choice, left: HOLD, why: reason ? `Because of: ${reason}` : '' };
+    if (choice !== 'wait' && !early) this.held = { choice, left: HOLD, why: reason ? `Why: ${reason}` : '' };
     // Keep the whole picture still after a move, so there is time to see why it was made.
     else if (this.held && --this.held.left > 0) return;
     else this.held = null;
     this.last = thought;
-    this.decision.textContent = early ? `First idea: ${DOING[choice].toLowerCase()}` : this.held ? `${DOING[this.held.choice]}!` : instead ? `No ${instead} yet` : 'Waiting';
+    this.decision.textContent = early ? `First idea: ${DOING[choice].toLowerCase()}` : this.held ? `${DOING[this.held.choice]}!` : DOING.wait;
     this.decision.classList.toggle('move', !early && this.held !== null);
-    this.why.textContent = early ? 'Ready to race' : this.held?.why ?? (instead ? `Because of: ${reason ?? 'nothing stands out'}` : 'No move to choose from right now');
+    this.why.textContent = early ? 'Ready to race' : this.held?.why ?? (instead ? `${LEAVING[instead]}. Why: ${reason ?? 'nothing stands out'}` : 'No move to choose from right now');
     const shares = this.shares(scores, can);
     this.moves.forEach((move, i) => {
       const on = CHOICES[i] === (this.held?.choice ?? choice);

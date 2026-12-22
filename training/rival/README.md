@@ -61,7 +61,7 @@ looks at one thing at a time, so it can miss reasons that only work together.
 | | Hard | Easy |
 |---|---|---|
 | Boosts used | 80 | 80 |
-| Main reason for boosting | distance left, 80 of 80 | its own boosts left (48%), whether it is passing already (33%), the gap (20%) |
+| Main reason for boosting | distance left, 80 of 80 | its own boosts left (48%), if it is already passing (33%), the gap (20%) |
 | Metres to go when boosting, middle value | 130 | 970 |
 | Earliest and latest boost, metres to go | 175 and 47 | 1,578 and 432 |
 

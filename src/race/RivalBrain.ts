@@ -85,7 +85,7 @@ export const SENSES: { name: string; inputs: number[] }[] = [
   { name: 'their boosts left', inputs: [7] },
   { name: 'own boost running', inputs: [8] },
   { name: 'their boost running', inputs: [9] },
-  { name: 'whether it is passing already', inputs: [10] },
+  { name: 'if it is already passing', inputs: [10] },
   { name: 'their overtake', inputs: [11] },
   { name: 'their block', inputs: [12] },
   { name: 'who is on which side', inputs: [13] },
