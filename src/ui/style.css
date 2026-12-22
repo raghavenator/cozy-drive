@@ -1776,9 +1776,17 @@ body:not(.touch) .touch-only {
 
 /* ---------- What the rival is thinking ---------- */
 
+/* Darker and wider than the player's own box, so the drawing stands out from the scenery. */
+.race-boxes .talk.quiet {
+  position: relative;
+  inset: auto;
+  max-width: 560px;
+  background: rgba(28, 22, 34, 0.9);
+}
+
 .thinking {
   display: none;
-  margin: 6px 4px 0;
+  margin: 4px 4px 0;
 }
 
 .talk.quiet .thinking {
@@ -1786,6 +1794,9 @@ body:not(.touch) .touch-only {
 }
 
 .thinking .toggle {
+  position: absolute;
+  top: 10px;
+  right: 12px;
   padding: 5px 10px;
   border: 0;
   border-radius: 10px;
@@ -1797,10 +1808,28 @@ body:not(.touch) .touch-only {
   cursor: pointer;
 }
 
+.thinking .decision {
+  margin: 2px 0 0;
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+/* It has just made a move. */
+.thinking .decision.move {
+  color: #ffd98a;
+}
+
+.thinking .why {
+  margin: 1px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
 .thinking canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 420 / 206;
+  aspect-ratio: 520 / 262;
   margin-top: 6px;
 }
 
@@ -1808,16 +1837,7 @@ body:not(.touch) .touch-only {
   display: none;
 }
 
-.thinking .why {
-  min-height: 1.35em;
-  margin: 4px 2px 0;
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-.thinking.closed canvas,
-.thinking.closed .moves,
-.thinking.closed .why {
+.thinking.closed > :not(.toggle) {
   display: none;
 }
 
@@ -1834,14 +1854,36 @@ body:not(.touch) .touch-only {
 }
 
 .thinking .moves span {
-  padding: 3px 0;
-  border-radius: 8px;
-  background: linear-gradient(to right, rgba(111, 224, 223, 0.5) var(--share), rgba(255, 246, 230, 0.12) var(--share));
-  font-size: 12.5px;
-  font-weight: 700;
+  padding: 7px 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: linear-gradient(to right, rgba(60, 190, 190, 0.75) var(--share), rgba(255, 246, 230, 0.14) var(--share)) border-box;
+  font-size: 14px;
+  font-weight: 800;
   text-align: center;
 }
 
+.thinking .moves .on {
+  border-color: #ffd98a;
+}
+
 .thinking .moves .off {
-  opacity: 0.4;
+  opacity: 0.45;
+}
+
+.touch .thinking.closed .toggle {
+  position: static;
+}
+
+.touch .thinking .decision {
+  font-size: 22px;
+}
+
+.touch .thinking .why {
+  font-size: 15px;
+}
+
+/* The big words already say what it is doing. */
+.talk.quiet:has(.thinking:not(.closed)) > p {
+  display: none;
 }

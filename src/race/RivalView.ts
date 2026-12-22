@@ -2,8 +2,8 @@ import { saveSettings, settings } from '../core/settings';
 import { onTap } from '../ui/onTap';
 import { type Choice, CHOICES, type Rival, SENSES, type Thought } from './RivalBrain';
 
-const WIDTH = 420;
-const HEIGHT = 206;
+const WIDTH = 520;
+const HEIGHT = 262;
 const FOR = '#6fe0df';
 const AGAINST = '#ff7d8c';
 const DOING: Record<Choice, string> = { wait: 'Waiting', boost: 'Boost', overtake: 'Overtake', block: 'Block' };
@@ -21,23 +21,27 @@ export class RivalView {
   readonly root = document.createElement('div');
   private readonly canvas = document.createElement('canvas');
   private readonly moves: HTMLElement[];
+  private readonly decision: HTMLElement;
   private readonly why: HTMLElement;
   private readonly toggle: HTMLButtonElement;
   private weights: number[] = [];
   private paint = '#ffffff';
+  /** The newest decision, and the one on show. */
+  private latest: Thought | null = null;
   private last: Thought | null = null;
   /** The last move it made, and how many more decisions to keep showing it. */
-  private held: { text: string; choice: Choice; left: number } | null = null;
+  private held: { why: string; choice: Choice; left: number } | null = null;
 
   constructor() {
     this.root.className = 'thinking';
-    this.root.innerHTML = `<button type="button" class="toggle"></button><div class="moves">${CHOICES.map((c) => `<span>${DOING[c]}</span>`).join('')}</div><p class="why"></p>`;
+    this.root.innerHTML = `<button type="button" class="toggle"></button><p class="decision"></p><p class="why"></p><div class="moves">${CHOICES.map((c) => `<span>${DOING[c]}</span>`).join('')}</div>`;
     this.toggle = this.root.querySelector('button')!;
     this.moves = [...this.root.querySelectorAll<HTMLElement>('.moves span')];
+    this.decision = this.root.querySelector('.decision')!;
     this.why = this.root.querySelector('.why')!;
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', "The rival's network");
-    this.toggle.after(this.canvas);
+    this.root.append(this.canvas);
     // Leaves the player's text box focused.
     this.toggle.addEventListener('mousedown', (e) => e.preventDefault());
     onTap(this.toggle, () => {
@@ -51,21 +55,28 @@ export class RivalView {
   start(rival: Rival | null, paint: string): void {
     this.weights = rival?.weights ?? [];
     this.paint = paint;
-    this.held = this.last = null;
+    this.held = this.latest = this.last = null;
   }
 
   /** `early` is a look before the start, when nothing has been done yet. */
   show(thought: Thought, early = false): void {
     // Asked far more often than the rival decides.
-    if (thought === this.last) return;
-    this.last = thought;
+    if (thought === this.latest) return;
+    this.latest = thought;
     const { choice, instead, reason, scores, can } = thought;
-    if (choice !== 'wait' && !early) this.held = { choice, left: HOLD, text: `${DOING[choice]}!${reason ? ` Main reason: ${reason}.` : ''}` };
-    else if (this.held && --this.held.left < 1) this.held = null;
-    this.why.textContent = early ? `First idea: ${DOING[choice].toLowerCase()}.` : this.held?.text ?? (instead ? `No ${instead} yet. Main reason: ${reason ?? 'nothing stands out'}.` : 'No move to choose from right now.');
+    if (choice !== 'wait' && !early) this.held = { choice, left: HOLD, why: reason ? `Because of: ${reason}` : '' };
+    // Keep the whole picture still after a move, so there is time to see why it was made.
+    else if (this.held && --this.held.left > 0) return;
+    else this.held = null;
+    this.last = thought;
+    this.decision.textContent = early ? `First idea: ${DOING[choice].toLowerCase()}` : this.held ? `${DOING[this.held.choice]}!` : instead ? `No ${instead} yet` : 'Waiting';
+    this.decision.classList.toggle('move', !early && this.held !== null);
+    this.why.textContent = early ? 'Ready to race' : this.held?.why ?? (instead ? `Because of: ${reason ?? 'nothing stands out'}` : 'No move to choose from right now');
     const shares = this.shares(scores, can);
     this.moves.forEach((move, i) => {
-      move.classList.toggle('off', !can[CHOICES[i]]);
+      const on = CHOICES[i] === (this.held?.choice ?? choice);
+      move.classList.toggle('on', on);
+      move.classList.toggle('off', !can[CHOICES[i]] && !on);
       move.style.setProperty('--share', `${Math.round(shares[i] * 100)}%`);
     });
     this.draw();
@@ -73,7 +84,7 @@ export class RivalView {
 
   private showOpen(): void {
     this.root.classList.toggle('closed', !settings.thoughts);
-    this.toggle.textContent = settings.thoughts ? 'Hide its thinking' : 'See what it thinks';
+    this.toggle.textContent = settings.thoughts ? 'Hide' : 'Show its thinking';
     this.toggle.setAttribute('aria-expanded', String(settings.thoughts));
     this.draw();
   }
@@ -95,15 +106,16 @@ export class RivalView {
     g.clearRect(0, 0, WIDTH, HEIGHT);
     const { seen, hidden, scores, can } = last;
     const row = (i: number, of: number) => 8 + ((i + 0.5) * (HEIGHT - 16)) / of;
-    const [left, middle, right] = [118, 216, 306];
+    const [left, middle, right] = [138, 240, 336];
 
     // A line is a signal: colour for or against, width and brightness for how strong it is right now.
     const line = (x1: number, y1: number, x2: number, y2: number, signal: number) => {
       const strength = Math.min(Math.abs(signal), 1.5) / 1.5;
-      if (strength < 0.06) return;
-      g.globalAlpha = 0.08 + strength * 0.75;
+      // Weak signals would only blur the strong ones.
+      if (strength < 0.15) return;
+      g.globalAlpha = 0.1 + strength * 0.9;
       g.strokeStyle = signal > 0 ? FOR : AGAINST;
-      g.lineWidth = 0.5 + strength * 2;
+      g.lineWidth = 0.5 + strength * 3.5;
       g.beginPath();
       g.moveTo(x1, y1);
       g.lineTo(x2, y2);
@@ -132,15 +144,15 @@ export class RivalView {
     g.textBaseline = 'middle';
     seen.forEach((value, i) => {
       const y = row(i, seen.length);
-      dot(left, y, 4, value);
+      dot(left, y, 5, value);
       const main = reason.includes(i);
-      g.globalAlpha = main ? 1 : 0.72;
+      g.globalAlpha = main ? 1 : 0.85;
       g.fillStyle = main ? '#ffd98a' : '#fff6e6';
-      g.font = `${main ? 800 : 600} 11px "Nunito Variable", sans-serif`;
+      g.font = `${main ? 900 : 600} ${main ? 15 : 13}px "Nunito Variable", sans-serif`;
       g.textAlign = 'right';
-      g.fillText(INPUT_NAMES[i], left - 9, y);
+      g.fillText(INPUT_NAMES[i], left - 11, y);
     });
-    hidden.forEach((value, h) => dot(middle, row(h, hidden.length), 5, value));
+    hidden.forEach((value, h) => dot(middle, row(h, hidden.length), 6, value));
 
     const picked = this.held?.choice ?? last.choice;
     this.shares(scores, can).forEach((share, c) => {
@@ -148,21 +160,27 @@ export class RivalView {
       const choice = CHOICES[c];
       const on = choice === picked;
       g.globalAlpha = can[choice] || on ? 1 : 0.35;
+      if (on) {
+        g.fillStyle = 'rgba(255, 217, 138, 0.22)';
+        g.beginPath();
+        g.roundRect(right - 18, y - 27, WIDTH - right + 16, 54, 14);
+        g.fill();
+      }
       g.fillStyle = on ? this.paint : '#4a4150';
       g.beginPath();
-      g.arc(right, y, 8, 0, Math.PI * 2);
+      g.arc(right, y, 11, 0, Math.PI * 2);
       g.fill();
       g.strokeStyle = '#fff6e6';
-      g.lineWidth = on ? 2.5 : 1;
+      g.lineWidth = on ? 3 : 1.5;
       g.stroke();
-      g.fillStyle = '#fff6e6';
+      g.fillStyle = on ? '#ffd98a' : '#fff6e6';
       g.textAlign = 'left';
-      g.font = `${on ? 800 : 600} 13px "Nunito Variable", sans-serif`;
-      g.fillText(DOING[choice], right + 15, y - 6);
+      g.font = `${on ? 900 : 700} ${on ? 21 : 18}px "Nunito Variable", sans-serif`;
+      g.fillText(DOING[choice], right + 20, y - 9);
       g.fillStyle = 'rgba(255, 246, 230, 0.18)';
-      g.fillRect(right + 15, y + 5, 88, 5);
+      g.fillRect(right + 20, y + 7, 148, 11);
       g.fillStyle = FOR;
-      g.fillRect(right + 15, y + 5, 88 * share, 5);
+      g.fillRect(right + 20, y + 7, 148 * share, 11);
     });
     g.globalAlpha = 1;
   }
