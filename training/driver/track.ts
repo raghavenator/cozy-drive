@@ -24,20 +24,27 @@ export function createTeacher(): Hands {
   };
 }
 
-export function createStudent(weights: ArrayLike<number>): Hands {
+/** What it sees. `blind` hides that the trail is a climb. */
+export function view(car: VehiclePhysics, terrain: Terrain, blind: boolean): number[] {
+  const seen = look(car, terrain);
+  if (blind) seen[seen.length - 1] = 0;
+  return seen;
+}
+
+export function createStudent(weights: ArrayLike<number>, blind = false): Hands {
   const nodes = createNodes();
   return (car, terrain) => {
-    const [steer, pedal] = run(weights, look(car, terrain), nodes);
+    const [steer, pedal] = run(weights, view(car, terrain, blind), nodes);
     return { steer, pedal, handbrake: 0 };
   };
 }
 
-export interface Start { trail: number; car: number; /** Decides the exact place and angle at the start. */ seed: number; /** Use the game's exact ground. */ exact?: boolean; /** Start off the trail and at an angle, and get shoved sideways every ten seconds. */ rough?: boolean }
+export interface Start { trail: number; /** A road the game has not got, made from this seed. */ road?: number; car: number; /** Decides the exact place and angle at the start. */ seed: number; /** Use the game's exact ground. */ exact?: boolean; /** Start off the trail and at an angle, and get shoved sideways every ten seconds. */ rough?: boolean }
 export interface Result { finished: boolean; time: number; /** Share of the time with the car's middle off the trail. */ off: number; /** Metres from the middle of the trail, usually and at worst. */ usual: number; worst: number; /** How much the wheel moves, per second. */ busy: number }
 
 /** Drives from start to finish. `every` is the number of physics steps between decisions. */
 export function drive(start: Start, hands: Hands, watch?: (car: VehiclePhysics, terrain: Terrain) => void, every = HOLD): Result {
-  const { terrain, quick } = trail(start.trail);
+  const { terrain, quick } = trail(start.trail, start.road);
   const { route, goal, env } = terrain;
   const random = randomFrom(start.seed);
   const car = new VehiclePhysics(raceCar(vehicles[start.car]), start.exact ? terrain.ground : quick);

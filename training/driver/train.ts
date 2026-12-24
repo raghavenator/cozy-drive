@@ -1,37 +1,40 @@
 /**
- * Teaches a small network to drive one trail by copying the autopilot.
+ * Teaches a small network to drive all six trails by copying the autopilot. The student drives, the autopilot says what it
+ * would have done, and half of the drives start off the trail and get shoved sideways.
  *
  *   npx rolldown training/driver/train.ts --platform node -f esm -o training/models/driver-train.mjs
- *   node training/models/driver-train.mjs learn [rounds]     trains every way, about a minute
- *   node training/models/driver-train.mjs exam               tests them, and writes the best to training/driver/driver.json
+ *   node training/models/driver-train.mjs learn     trains every way, about a minute
+ *   node training/models/driver-train.mjs exam      tests them, and writes the best to training/driver/driver.json
  *
  * Three ways are compared, from three random starts each, all at the same time:
- *   watch   the autopilot always drives, and the student only watches
- *   coach   after the first round the student drives, and the autopilot says what it would have done
- *   shoved  like coach, but half of the drives start off the trail and get shoved sideways
- * All see the same number of drives.
+ *   blind   the game's six trails, without being told which one is a climb
+ *   sees    the same trails, and it is told
+ *   roads   it is told, and half of the drives are on roads the game has not got
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { randomFrom, TRAILS, trailName } from '../rival/practice';
-import { createNodes, LAYERS, look, run, WEIGHTS } from './brain';
-import { createStudent, createTeacher, drive, type Hands } from './track';
+import { createNodes, LAYERS, run, WEIGHTS } from './brain';
+import { createStudent, createTeacher, drive, type Hands, type Start, view } from './track';
 
-const WAYS = ['watch', 'coach', 'shoved'] as const;
+const WAYS = ['blind', 'sees', 'roads'] as const;
 type Way = (typeof WAYS)[number];
-interface Job { way: Way; run: number; rounds: number; trail: number }
-type Version = ReturnType<typeof check> & { round: number; mistake: number; rows: number; weights: number[] };
-interface Student { way: Way; run: number; history: Version[] }
+interface Lesson { way: Way; run: number }
+interface Student extends Lesson { weights: number[] }
+/** Drives for one student, or for the autopilot. */
+interface Test { student: Student | null; starts: Start[] }
 interface Row { seen: Float64Array; steer: number; pedal: number }
 
-const TRAIL = Array.from({ length: TRAILS }, (_, i) => i).find((i) => trailName(i) === 'autumn-maples')!;
-/** Drives recorded per round. */
-const DRIVES = 12;
-/** Times through everything recorded so far, per round. */
-const PASSES = 5;
+const ROUNDS = 8;
+/** Drives recorded per round: every car on every trail. */
+const DRIVES = TRAILS * 3;
+/** Lessons per round, each on this many remembered moments. A fixed number keeps later rounds as quick as the first. */
+const LESSONS = 8000;
 const BATCH = 64;
 const FILE = 'training/models/driver.json';
+/** New roads for each trail while practising. The tests use others. */
+const PRACTICE_ROADS = 4;
 
 /** Adam, one small step after another against the squared mistake. */
 function createLearner(weights: Float64Array) {
@@ -73,65 +76,59 @@ function createLearner(weights: Float64Array) {
   };
 }
 
-/** Drives from starts that are never practised, the same ones for every version. */
-function check(hands: () => Hands, trail: number, { count = 12, from = 500_000, exact = false, rough = false } = {}) {
-  const results = Array.from({ length: count }, (_, i) => drive({ trail, car: i % 3, seed: from + i, exact, rough }, hands()));
-  const home = results.filter((r) => r.finished);
-  const mean = (value: (r: (typeof results)[0]) => number, list = results) => list.reduce((s, r) => s + value(r), 0) / (list.length || 1);
-  return {
-    finished: home.length, of: count, time: +mean((r) => r.time, home).toFixed(2), off: +(mean((r) => r.off) * 100).toFixed(2),
-    usual: +mean((r) => r.usual).toFixed(2), worst: +Math.max(...results.map((r) => r.worst)).toFixed(1), busy: +mean((r) => r.busy).toFixed(2),
-  };
-}
+/** The same number of drives on every trail, with every car, from starts made from `seed` on. */
+const starts = (count: number, seed: number, more: Partial<Start> = {}): Start[] =>
+  Array.from({ length: TRAILS * count }, (_, i) => ({ trail: i % TRAILS, car: Math.floor(i / TRAILS) % 3, seed: seed + i, ...more }));
 
-function learn({ way, run: number, rounds, trail }: Job) {
+function check(hands: () => Hands, list: Start[]) {
+  const results = list.map((start) => drive(start, hands()));
+  const home = results.filter((r) => r.finished);
+  const mean = (value: (r: (typeof results)[0]) => number, of = results) => of.reduce((s, r) => s + value(r), 0) / (of.length || 1);
+  return { finished: home.length, of: list.length, time: mean((r) => r.time, home), off: mean((r) => r.off) * 100, worst: Math.max(...results.map((r) => r.worst)) };
+}
+type Marks = ReturnType<typeof check>;
+const show = (r: Marks) => `${r.finished}/${r.of} ${r.time.toFixed(1)} s off ${r.off.toFixed(1)}% worst ${r.worst.toFixed(1)}`;
+
+function learn({ way, run: number }: Lesson): Student {
   const random = randomFrom(100 + number);
   const weights = Float64Array.from({ length: WEIGHTS }, () => (random() * 2 - 1) * 0.3);
   const improve = createLearner(weights);
   const teacher = createTeacher();
+  const blind = way === 'blind';
   const rows: Row[] = [];
+  const batch: Row[] = new Array(BATCH);
   const started = performance.now();
-  const history: Version[] = [];
 
-  /** Records what the teacher would do at every moment, whoever is driving. */
-  const record = (seed: number, car: number, hands: Hands, into: Row[], rough = false) => drive({ trail, car, seed, rough }, hands, (it, terrain) => {
-    const { steer, pedal } = teacher(it, terrain);
-    into.push({ seen: Float64Array.from(look(it, terrain)), steer, pedal });
-  });
-  // The teacher's own drives, kept apart, to measure how closely the student copies.
-  const apart: Row[] = [];
-  for (let i = 0; i < 3; i++) record(600_000 + i, i, createTeacher(), apart);
-  const nodes = createNodes();
-
-  for (let round = 1; round <= rounds; round++) {
-    const hands = way === 'watch' || round === 1 ? createTeacher() : createStudent(weights.slice());
-    for (let i = 0; i < DRIVES; i++) record(number * 10_000 + round * 100 + i, i % 3, hands, rows, way === 'shoved' && i % 2 === 1);
-    const rate = 0.002 * (1 - 0.9 * (round - 1) / rounds);
-    for (let pass = 0; pass < PASSES; pass++) {
-      for (let i = rows.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [rows[i], rows[j]] = [rows[j], rows[i]]; }
-      for (let at = 0; at + BATCH <= rows.length; at += BATCH) improve(rows, at, rate);
+  for (let round = 0; round < ROUNDS; round++) {
+    // The autopilot drives first, then the student. Either way, the autopilot's answer is what gets remembered.
+    const hands = round === 0 ? createTeacher() : createStudent(weights.slice(), blind);
+    for (let i = 0; i < DRIVES; i++) {
+      const trail = i % TRAILS;
+      const lap = Math.floor(i / TRAILS);
+      const road = way === 'roads' && (i + lap + round) % 2 ? 1000 + (round * 3 + lap) % PRACTICE_ROADS : undefined;
+      drive({ trail, road, car: (lap + round) % 3, seed: number * 10_000 + round * 100 + i, rough: (round * 3 + lap) % 2 === 1 }, hands, (car, terrain) => {
+        const { steer, pedal } = teacher(car, terrain);
+        rows.push({ seen: Float64Array.from(view(car, terrain, blind)), steer, pedal });
+      });
     }
-    const mistake = Math.sqrt(apart.reduce((s, r) => s + (run(weights, r.seen, nodes)[0] - r.steer) ** 2, 0) / apart.length);
-    const now = check(() => createStudent(weights), trail);
-    history.push({ round, rows: rows.length, mistake: +mistake.toFixed(4), ...now, weights: [...weights].map((w) => +w.toFixed(4)) });
-    parentPort!.postMessage(`${way} ${number} round ${round} rows ${rows.length} steering mistake ${mistake.toFixed(3)} finished ${now.finished}/${now.of} time ${now.time} off ${now.off}% usual ${now.usual} worst ${now.worst} ${((performance.now() - started) / 1000).toFixed(0)} s`);
+    for (let n = 0; n < LESSONS; n++) {
+      for (let k = 0; k < BATCH; k++) batch[k] = rows[Math.floor(random() * rows.length)];
+      improve(batch, 0, 0.002 * (1 - 0.95 * (round * LESSONS + n) / (ROUNDS * LESSONS)));
+    }
+    if (round % 3 === 1) parentPort!.postMessage(`${way} ${number} round ${round + 1}, ${rows.length} moments: ${show(check(() => createStudent(weights, blind), starts(1, 500_000)))}, ${((performance.now() - started) / 1000).toFixed(0)} s`);
   }
-  parentPort!.postMessage({ way, run: number, history });
+  return { way, run: number, weights: [...weights].map((w) => +w.toFixed(4)) };
 }
 
-/** Drives for one set of weights, or for the autopilot. */
-interface Test { weights: number[] | null; check: Parameters<typeof check>[2]; trail: number }
-type Marks = ReturnType<typeof check>;
-
 /** Hands every job to its own processor, or to the next one that is free. */
-async function together<T>(jobs: (Job | Test)[]): Promise<T[]> {
+async function together<T>(jobs: (Lesson | Test)[]): Promise<T[]> {
   const results: T[] = [];
   let next = 0;
   const lane = async () => {
     while (next < jobs.length) {
       const i = next++;
       results[i] = await new Promise<T>((resolve, fail) => {
-        new Worker(new URL(import.meta.url), { workerData: jobs[i] }).on('error', fail).on('message', (m) => (typeof m === 'string' ? console.log(m) : resolve(m)));
+        new Worker(new URL(import.meta.url), { workerData: jobs[i] }).on('error', fail).on('message', (m: T | string) => (typeof m === 'string' ? console.log(m) : resolve(m)));
       });
     }
   };
@@ -139,39 +136,45 @@ async function together<T>(jobs: (Job | Test)[]): Promise<T[]> {
   return results;
 }
 
-/** The last version of every run, on starts used for nothing else and the game's exact ground. */
 async function exam(): Promise<void> {
   const students: Student[] = JSON.parse(readFileSync(FILE, 'utf8'));
-  const names = ['autopilot', ...students.map((s) => `${s.way} ${s.run}`)];
-  const brains = [null, ...students.map(({ history }) => history[history.length - 1].weights)];
-  const parts = [
-    { count: 60, from: 900_000, exact: true }, { count: 60, from: 910_000, exact: true, rough: true },
-    // The one to keep is chosen on other drives than the exam's.
-    { count: 36 }, { count: 36, rough: true },
-  ];
-  const marks = await together<Marks>(brains.flatMap((weights) => parts.map((part): Test => ({ weights, check: part, trail: TRAIL }))));
-  const line = (r: Marks) => `${r.finished}/${r.of} ${r.time} s off ${r.off}% usual ${r.usual} worst ${r.worst} wheel ${r.busy}`;
-  const of = (i: number, part: number) => marks[i * parts.length + part];
-  names.forEach((name, i) => console.log(name.padEnd(10), 'plain', line(of(i, 0)), '| shoved', line(of(i, 1))));
+  const drivers = [null, ...students];
+  const roads = (list: Start[], first: number) => list.map((s, i) => ({ ...s, road: first + Math.floor(i / TRAILS) }));
+  const parts = {
+    // Starts and roads used for nothing else, on the game's exact ground.
+    plain: starts(6, 900_000, { exact: true }),
+    shoved: starts(6, 910_000, { exact: true, rough: true }),
+    'new roads': roads(starts(6, 920_000, { exact: true }), 9000),
+    // The one to keep is chosen on other drives than those.
+    choose: [...starts(3, 510_000), ...starts(3, 520_000, { rough: true }), ...roads(starts(3, 530_000, { exact: true }), 8000)],
+  };
+  const names = Object.keys(parts) as (keyof typeof parts)[];
+  // One job per driver, test and trail, so no processor waits long for another.
+  const jobs = drivers.flatMap((student, d) => names.flatMap((name) => Array.from({ length: TRAILS }, (_, trail) => ({ d, name, trail, student, starts: parts[name].filter((s) => s.trail === trail) }))));
+  const marks = await together<Marks>(jobs.map(({ student, starts }) => ({ student, starts })));
+  const of = (d: number, name: string, trail?: number): Marks => {
+    const list = marks.filter((_, i) => jobs[i].d === d && jobs[i].name === name && (trail === undefined || jobs[i].trail === trail));
+    const sum = (value: (m: Marks) => number) => list.reduce((s, m) => s + value(m), 0);
+    return { finished: sum((m) => m.finished), of: sum((m) => m.of), time: sum((m) => m.time) / list.length, off: sum((m) => m.off) / list.length, worst: Math.max(...list.map((m) => m.worst)) };
+  };
+  /** Seconds slower or faster than the autopilot, trail by trail. One average would let too fast here hide too slow there. */
+  const apart = (d: number, name: string) => Array.from({ length: TRAILS }, (_, t) => Math.abs(of(d, name, t).time - of(0, name, t).time)).reduce((a, b) => a + b) / TRAILS;
+  const slips = (d: number) => { const r = of(d, 'choose'); return apart(d, 'choose') + r.off + (r.of - r.finished) * 10; };
+  drivers.forEach((s, d) => console.log((s ? `${s.way} ${s.run}` : 'autopilot').padEnd(10), names.slice(0, 3).map((name) => `${name}: ${show(of(d, name))} apart ${apart(d, name).toFixed(1)}`).join(' | '), `| choose ${slips(d).toFixed(2)}`));
 
-  const slips = (i: number) => [of(i, 2), of(i, 3)].reduce((sum, r) => sum + r.off + (r.of - r.finished) * 100, 0);
   const best = students.map((_, k) => k + 1).sort((a, b) => slips(a) - slips(b))[0];
-  writeFileSync('training/driver/driver.json', JSON.stringify(brains[best]) + '\n');
-  console.log(`kept ${names[best]}. On every trail, 12 drives each, against the autopilot:`);
-  const trips = await together<Marks>(Array.from({ length: TRAILS * 2 }, (_, k): Test => ({ weights: k % 2 ? null : brains[best], check: { from: 920_000, exact: true }, trail: k >> 1 })));
-  for (let t = 0; t < TRAILS; t++) console.log(trailName(t).padEnd(16), line(trips[t * 2]), '| autopilot', line(trips[t * 2 + 1]));
+  writeFileSync('training/driver/driver.json', JSON.stringify(drivers[best]!.weights) + '\n');
+  console.log(`kept ${drivers[best]!.way} ${drivers[best]!.run}`);
+  for (const name of names.slice(0, 3)) for (let t = 0; t < TRAILS; t++) console.log(name.padEnd(10), trailName(t).padEnd(16), show(of(best, name, t)).padEnd(42), '| autopilot', show(of(0, name, t)));
 }
 
 if (!isMainThread) {
-  const job = workerData as Job | Test;
-  if ('way' in job) learn(job);
-  else parentPort!.postMessage(check(() => (job.weights ? createStudent(job.weights) : createTeacher()), job.trail, job.check));
+  const job = workerData as Lesson | Test;
+  parentPort!.postMessage('way' in job ? learn(job) : check(() => (job.student ? createStudent(job.student.weights, job.student.way === 'blind') : createTeacher()), job.starts));
 } else if (process.argv[2] === 'exam') await exam();
 else {
-  const rounds = Number(process.argv[3] ?? 8);
-  console.log(`${WEIGHTS} numbers, trail ${trailName(TRAIL)}`);
-  console.log('autopilot', JSON.stringify(check(createTeacher, TRAIL)));
-  const done = await together<Student>([0, 1, 2].flatMap((n) => WAYS.map((way): Job => ({ way, run: n, rounds, trail: TRAIL }))));
+  console.log(`${WEIGHTS} numbers`);
+  const done = await together<Student>([0, 1, 2].flatMap((run) => WAYS.map((way): Lesson => ({ way, run }))));
   mkdirSync('training/models', { recursive: true });
   writeFileSync(FILE, JSON.stringify(done));
 }

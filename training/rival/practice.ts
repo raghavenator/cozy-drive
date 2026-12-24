@@ -42,15 +42,18 @@ function remembered(terrain: Terrain): HeightGround {
   });
 }
 
-const trails: { terrain: Terrain; quick: HeightGround }[] = [];
-export function trail(i: number) {
-  if (!trails[i]) {
-    const terrain = new Terrain(environments[i], environments[i].trail.seed);
+const trails = new Map<string, { terrain: Terrain; quick: HeightGround }>();
+/** One of the game's places. Another `seed` gives it a new road, as "New route" does. */
+export function trail(i: number, seed = environments[i].trail.seed) {
+  const key = `${i} ${seed}`;
+  let made = trails.get(key);
+  if (!made) {
+    const terrain = new Terrain(environments[i], seed);
     // As in the game's AI mode.
     if (terrain.climb) terrain.climb.cleared = true;
-    trails[i] = { terrain, quick: remembered(terrain) };
+    trails.set(key, (made = { terrain, quick: remembered(terrain) }));
   }
-  return trails[i];
+  return made;
 }
 export const TRAILS = environments.length;
 export const trailName = (i: number) => environments[i].id;

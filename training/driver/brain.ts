@@ -7,7 +7,7 @@ import type { Terrain } from '../../src/world/Terrain';
 const LOOKS = [6, 12, 18, 25, 35, 50, 70];
 
 /** Nodes per layer: what it sees, two hidden layers, then steering and pedal. */
-export const LAYERS = [LOOKS.length + 5, 32, 32, 2];
+export const LAYERS = [LOOKS.length + 6, 32, 32, 2];
 export const WEIGHTS = LAYERS.slice(1).reduce((sum, size, i) => sum + size * (LAYERS[i] + 1), 0);
 
 /** Decisions are this many physics steps apart, so 20 a second. */
@@ -28,6 +28,8 @@ export function look(car: VehiclePhysics, terrain: Terrain): number[] {
     clamp(velocity.dot(left) / 5, -3, 3),
     clamp(car.angularVelocity.y, -3, 3),
     clamp((goal.z - z) / 120, 0, 1),
+    // A rocky climb, where the car has to take it easy.
+    terrain.climb ? 1 : 0,
   ];
 }
 
