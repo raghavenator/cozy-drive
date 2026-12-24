@@ -49,6 +49,11 @@ const PLACES = ['1st', '2nd', '3rd', '4th'];
 /** A car besides the player's own, with everything that is drawn for it. */
 interface Extra { car: VehiclePhysics; model: VehicleModel; spray: TyreSpray; tracks: TyreTracks }
 
+/** Only touches the page when something changed. */
+function put(element: Element, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 /** "AI race mode": two to four cars, a message box for each, and one model that reads for all of them. */
 export class RaceMode {
   race: Race;
@@ -177,7 +182,7 @@ export class RaceMode {
     for (const extra of this.extras) extra.model.update(extra.car, 1, 0);
     this.strip.start(this.race);
     this.showWatching();
-    racers.forEach((racer, i) => (this.heads[i].innerHTML = `${vehicleTile(racer.car.config)}<span></span>`));
+    racers.forEach((racer, i) => (this.heads[i].innerHTML = `${vehicleTile(racer.car.config)}<div><span></span><small></small></div><b></b>`));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
     racers.forEach((racer, i) => {
       const { name } = racer.car.config;
@@ -206,7 +211,7 @@ export class RaceMode {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.setAttribute('aria-label', car.config.name);
-      tab.innerHTML = `${vehicleTile(car.config)}<small></small>`;
+      tab.innerHTML = `${vehicleTile(car.config)}<div><small></small><em></em></div>`;
       tab.addEventListener('mousedown', (e) => e.preventDefault());
       onTap(tab, () => this.pick(i));
       return tab;
@@ -246,19 +251,25 @@ export class RaceMode {
     if (this.betting) this.showOdds();
     for (const view of this.wheels) view.draw();
     const { standings, clock } = this.race;
+    // On small screens the speed is on the car's button instead, just above its box.
+    const tabbed = this.row.classList.contains('tabbed');
+    const many = this.race.racers.length > 2 && !tabbed;
     this.race.racers.forEach((racer, i) => {
       const { car, time: done } = racer;
-      const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : PLACES[standings.indexOf(racer)];
-      const speed = clock < 0 ? (racer.ready ? 'ready' : 'waiting for you') : `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
-      // Narrow boxes have no room for the speed as well.
-      const pace = done === null && (clock < 0 || this.race.racers.length < 3) ? speed : '';
+      const place = PLACES[standings.indexOf(racer)];
+      const racing = clock >= 0 && done === null;
+      const state = done !== null ? `finished in ${done.toFixed(1)} s` : racing ? place : racer.ready ? 'ready' : 'waiting for you';
+      const speed = racing ? `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h` : '';
       const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
-      const text = [car.config.name, this.duel && done === null ? LEVELS[settings.racers[i].level] : '', place, pace, done === null ? boosts : ''].filter(Boolean).join(' · ');
-      const head = this.heads[i].lastElementChild!;
-      if (head.textContent !== text) head.textContent = text;
-      const tab = this.tabs.children[i].lastElementChild!;
-      const short = clock < 0 ? (racer.ready ? 'ready' : 'waiting') : PLACES[standings.indexOf(racer)];
-      if (tab.textContent !== short) tab.textContent = short;
+      const facts = done === null ? [this.duel ? LEVELS[settings.racers[i].level] : '', boosts] : [];
+      const [first, second, fast] = this.heads[i].querySelectorAll('div > span, small, b');
+      // Narrow boxes have two short lines, wide ones a single long one.
+      put(first, (many ? [car.config.name, state] : [car.config.name, state, ...facts]).filter(Boolean).join(' · '));
+      put(second, many ? facts.filter(Boolean).join(' · ') : '');
+      put(fast, tabbed ? '' : speed);
+      const [short, small] = this.tabs.children[i].querySelectorAll('small, em');
+      put(short, clock < 0 ? (racer.ready ? 'ready' : 'waiting') : place);
+      put(small, speed);
     });
   }
 

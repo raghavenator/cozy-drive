@@ -1442,6 +1442,30 @@ body:not(.touch) .touch-only {
   gap: 7px;
 }
 
+/* How fast the car is going, updated all the time. */
+.race-boxes header > b {
+  flex: none;
+  color: #ffd98a;
+  font-size: 1.15em;
+  font-weight: 900;
+}
+
+.race-boxes header small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.race-boxes header small:empty {
+  display: none;
+}
+
+/* Lined up at the right edge, clear of the Hide button below. */
+.race-boxes.many header > b {
+  margin-left: auto;
+}
+
 /* A car's picture on a pale tile, wherever its name would be too long. */
 .car-tile {
   display: block;
@@ -2731,9 +2755,9 @@ body:not(.touch) .touch-only {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 6px 0;
+  padding: 5px 0;
   border: 2px solid transparent;
   border-radius: 14px;
   background: var(--ink);
@@ -2747,12 +2771,23 @@ body:not(.touch) .touch-only {
 }
 
 .race-boxes nav .car-tile {
-  width: 26px;
+  width: 22px;
 }
 
-.race-boxes nav small {
+.race-boxes nav :is(small, em) {
+  display: block;
   font-size: 12px;
+  font-style: normal;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.race-boxes nav em {
+  color: #ffd98a;
+  font-size: 11px;
 }
 
 /* The big words already say what it is doing. */
