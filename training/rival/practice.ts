@@ -43,7 +43,7 @@ function remembered(terrain: Terrain): HeightGround {
 }
 
 const trails: { terrain: Terrain; quick: HeightGround }[] = [];
-function trail(i: number) {
+export function trail(i: number) {
   if (!trails[i]) {
     const terrain = new Terrain(environments[i], environments[i].trail.seed);
     // As in the game's AI mode.
