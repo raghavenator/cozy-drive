@@ -3,12 +3,14 @@
 In the game, the AI picks the racing moves and an ordinary hand-written autopilot does the driving. This is a small network
 that does the driving itself: steering and pedal, 20 times a second. **It is an experiment and not in the game yet.**
 
-It copies the autopilot, which is called imitation learning. The network has 1,570 numbers.
+It copies the autopilot, which is called imitation learning. The network has 1,666 numbers.
 
 - **It sees** where the trail goes at seven points from 6 to 70 metres ahead (as angles, not pictures), how far it is from
   the middle, its speed, sideways slide and spin, whether the finish is near, and whether this is a rocky climb.
 - **It answers** with steering and pedal.
-- **It aims** for one speed on straights, 24 m/s, because that is what its teacher did.
+- **It takes orders:** which side of the trail to keep to, how fast to go, and how much extra to push. Boosts, overtakes and
+  blocks reach the autopilot in just the same way.
+- **It does not see the other car.** Neither does the autopilot. The orders already say which side to go for.
 
 ## Step 1: one trail
 
@@ -43,7 +45,7 @@ worked out for each trail and then averaged.
   best. Now every trail is compared by itself.
 - **Practising on new roads made no difference.** Six trails were already varied enough.
 
-The best one is kept in `driver.json`, chosen on other drives than these. Average times, 6 drives per trail:
+The best one is kept in `alone.json`, chosen on other drives than these. Average times, 6 drives per trail:
 
 | Trail | AI driver | Autopilot | New roads: AI driver | Autopilot |
 |---|---|---|---|---|
@@ -57,11 +59,45 @@ The best one is kept in `driver.json`, chosen on other drives than these. Averag
 It finished all 108 of these drives. In 360 more with shoves it finished 359, and tipped over once in the desert. The autopilot finished
 all 360.
 
+(Code: commit `5ba50ea`.)
+
+## Step 3: racing orders
+
+Now it practised in real races, by the game's rules: two cars, bumps, changing lanes, boosts, and orders from the rivals and the
+stand-in players. Some drives were alone, at any speed from 4 to 26 m/s. Three runs started from nothing and three from the step 2 driver, with
+about 255,000 moments each. All six ended up about equally good, so the head start did not matter.
+
+The one kept in `driver.json`, next to the autopilot on the same drives:
+
+| Alone, three lanes and speeds of 10, 18 and 26 m/s | AI driver | Autopilot |
+|---|---|---|
+| Finished | 54/54 | 54/54 |
+| Finished, when shoved | 36/36 | 36/36 |
+| Time apart from the autopilot | 0.9% | |
+| Metres from the lane it was told to keep | 1.23 | 1.23 |
+
+| Against the game's autopilot | AI driver | Autopilot |
+|---|---|---|
+| Overtakes of a steady car that came off | 31% (133/431) | 38% (163/427) |
+| Overtakes it held back by blocking | 86% (401/464) | 87% (412/476) |
+| Races won with the same tactics, game's trails | 59% (227/384) | 44% (169/384) |
+| Races won with the same tactics, new roads | 68% (260/384) | 50% (193/384) |
+
+The last column is a check of the test itself: the autopilot, deciding 20 times a second, against the game's own at 120. It should win about half.
+
+**Why does a copy beat its teacher?** Not by racing smarter. Across all six drivers and two kinds of tactics it won 59%. Without any
+boosts or overtakes it won half. With the student driving only the last 125 metres it won 54.5%, and with the student driving only up to there, 54.9%. So
+about half of it is the finish, where the autopilot brakes hard in order to park and the student brakes a little less. The rest
+is small differences along the way that have not been pinned down. Copying mistakes that happen to help are still mistakes.
+
+Races on one trail are close to repeats of each other, so 60 out of 64 on the coast says less than it seems to.
+
 ## What this does not show
 
-- It copies its teacher, so it cannot be expected to beat it. That needs practice with a reward.
-- It drove alone: no other car, lanes, boosts or overtaking, and only one speed.
-- Practice drives have no trees. On normal drives on the game's trails it stayed within 3.3 metres of the middle, but a shoved car could hit one.
+- It copies its teacher, and its extra wins were not something it was taught or rewarded for.
+- It passes a steady car a little less often than the autopilot.
+- Practice drives have no trees, so a shoved car could hit one in the game.
+- The win predictor learned from races between autopilots, so its odds would be off with this driver in a race.
 
 ## Run it
 
