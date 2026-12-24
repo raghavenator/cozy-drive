@@ -5,6 +5,15 @@ export type RaceDriver = 'you' | 'easy' | 'hard';
 /** Who steers it: ordinary code, or the network that learned to drive. */
 export type Wheel = 'autopilot' | 'ai';
 
+/** One car in an AI race. */
+export interface RacerChoice {
+  /** Id of the car. For the first one the player's own car counts instead. */
+  vehicle: string;
+  /** The player gives it orders, or it is a rival that decides for itself. */
+  level: RaceDriver;
+  wheel: Wheel;
+}
+
 export interface Settings {
   quality: QualityId;
   /** Volumes run 0..1. */
@@ -20,13 +29,10 @@ export interface Settings {
   rain: boolean;
   /** Drive by typing to the car. */
   talk: boolean;
-  /** Two cars, each driven by typed commands. Never on together with `talk`. */
+  /** An AI race. Never on together with `talk`. */
   race: boolean;
-  /** Who picks each car's moves in a race: the player, or a rival that decides for itself. `own` is the player's chosen car. */
-  own: RaceDriver;
-  rival: RaceDriver;
-  ownWheel: Wheel;
-  rivalWheel: Wheel;
+  /** The two to four cars in it. */
+  racers: RacerChoice[];
   /** Show what the rival is thinking. */
   thoughts: boolean;
   /** Show who is likely to win an AI race, and bet play money on it. */
@@ -38,15 +44,14 @@ export interface Settings {
   /** Last choices, by id. */
   environment: string;
   vehicle: string;
-  /** The second car in a race. */
-  rivalVehicle: string;
 }
 
 const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', ownWheel: 'autopilot', rivalWheel: 'autopilot', thoughts: true, bets: true, bestWin: 0, stickRight: false, environment: '', vehicle: '', rivalVehicle: '',
+  dayNight: false, rain: false, talk: false, race: false, thoughts: true, bets: true, bestWin: 0, stickRight: false, environment: '', vehicle: '',
+  racers: [{ vehicle: '', level: 'you', wheel: 'autopilot' }, { vehicle: '', level: 'easy', wheel: 'autopilot' }],
 };
 
 /** Player choices, remembered between visits. */
@@ -62,7 +67,10 @@ export function saveSettings(): void {
 
 function read(): Partial<Settings> {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
+    const { own, rival, ownWheel, rivalWheel, rivalVehicle, ...saved } = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    // From when a race always had two cars.
+    if (own && !saved.racers) saved.racers = [{ vehicle: '', level: own, wheel: ownWheel ?? 'autopilot' }, { vehicle: rivalVehicle ?? '', level: rival, wheel: rivalWheel ?? 'autopilot' }];
+    return saved as Partial<Settings>;
   } catch {
     return {};
   }

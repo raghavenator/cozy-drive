@@ -4,6 +4,14 @@ export const raceConfig = {
   countdown: 3,
   /** How far each car keeps from the middle of the trail. */
   lane: 1.7,
+  /** The most cars in one race. They start in rows of two, this far apart. */
+  cars: 4,
+  row: 8,
+  /**
+   * With more than two cars there is traffic: a car stuck behind another looks this far ahead, moves over if the other side
+   * is free for `gap` metres, and then stays there for `stay` seconds.
+   */
+  traffic: { ahead: 14, gap: 9, stay: 2.5 },
   /** Every car races with this engine, so the driver matters more than the car. */
   engine: { topSpeed: 30, reverseSpeed: 7.5, acceleration: 6, braking: 9.5, coasting: 1.1 },
   /**

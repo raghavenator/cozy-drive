@@ -133,6 +133,16 @@ export class TalkBox {
     }));
   }
 
+  /** False takes the box out of the row. */
+  setUsed(on: boolean): void {
+    this.root.hidden = !on;
+  }
+
+  /** Of several boxes on a small screen, only the picked one shows. */
+  setPicked(on: boolean): void {
+    this.root.classList.toggle('picked', on);
+  }
+
   /** False leaves only the car's own words: nothing to type or tap. */
   setListening(on: boolean): void {
     this.root.classList.toggle('quiet', !on);

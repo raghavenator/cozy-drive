@@ -17,12 +17,12 @@ export class BetPanel {
   private readonly best: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly stakes: HTMLButtonElement[];
-  private readonly sides: HTMLButtonElement[];
-  private readonly held: HTMLButtonElement[];
+  private sides: HTMLButtonElement[] = [];
+  private held: HTMLButtonElement[] = [];
   private readonly result: HTMLElement;
   private readonly go: HTMLButtonElement;
   private readonly chart = new OddsChart();
-  private names = ['', ''];
+  private names: string[] = [];
   /** This race's bets won more than any before. */
   private record = false;
   /** BUX per bet, or null for everything. */
@@ -33,21 +33,17 @@ export class BetPanel {
     this.root.setAttribute('aria-label', 'Bets');
     this.root.innerHTML = `
       <header><b>Who will win?</b><small></small><span class="purse"></span></header>
-      <div class="odds" role="img"><i data-car="0"></i><b></b><b></b><i data-car="1"></i></div>
+      <div class="odds" role="img"></div>
       <div class="stakes" role="group" aria-label="BUX per bet">${[...STAKES, 'All'].map((s) => `<button type="button">${s}</button>`).join('')}</div>
-      <div class="sides"><button type="button"></button><button type="button"></button></div>
-      <div class="held"><button type="button"></button><button type="button"></button></div>
+      <div class="sides"></div>
+      <div class="held"></div>
       <p role="status"></p>
       <button type="button" class="go">Start the race</button>`;
     this.root.querySelector('.odds')!.after(this.chart.canvas);
-    const all = (selector: string) => [...this.root.querySelectorAll<HTMLButtonElement>(`${selector} button`)];
     this.purse = this.root.querySelector('.purse')!;
     this.best = this.root.querySelector('header small')!;
     this.bar = this.root.querySelector('.odds')!;
-    this.stakes = all('.stakes');
-    this.sides = all('.sides');
-    this.held = all('.held');
-    for (const button of [...this.sides, ...this.held]) button.innerHTML = '<i></i><span><b></b><small></small></span>';
+    this.stakes = [...this.root.querySelectorAll<HTMLButtonElement>('.stakes button')];
     this.result = this.root.querySelector('p')!;
     this.go = this.root.querySelector('.go')!;
     // Leaves a message box focused.
@@ -56,40 +52,53 @@ export class BetPanel {
       this.stake = STAKES[i] ?? null;
       this.show();
     }));
-    this.sides.forEach((button, car) => onTap(button, () => {
-      if (!this.bets.bet(car, this.amount)) return;
-      this.chart.mark(car, false, this.bets.price[0]);
-      jackpot(button);
-      this.show();
-    }));
-    this.held.forEach((button, car) => onTap(button, () => {
-      this.bets.cashOut(car);
-      this.chart.mark(car, true, this.bets.price[0]);
-      this.show();
-    }));
     onTap(this.go, onStart);
     parent.append(this.root);
     this.setVisible(false);
   }
 
+  /** A button per car, with its picture. */
+  private buttons(row: string, cars: VehicleConfig[], press: (car: number, button: HTMLButtonElement) => void): HTMLButtonElement[] {
+    const buttons = cars.map((config, car) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.setProperty('--car', config.colors.body);
+      button.innerHTML = `${vehicleTile(config)}<span><b></b><small></small></span>`;
+      onTap(button, () => press(car, button));
+      return button;
+    });
+    this.root.querySelector(row)!.replaceChildren(...buttons);
+    return buttons;
+  }
+
   /** A fresh purse for a new race. */
   start(cars: VehicleConfig[]): void {
-    this.bets = new Bets();
+    this.bets = new Bets(cars.length);
+    this.root.classList.toggle('many', cars.length > 2);
+    this.sides = this.buttons('.sides', cars, (car, button) => {
+      if (!this.bets.bet(car, this.amount)) return;
+      this.chart.mark(car, false, this.bets.price[car]);
+      jackpot(button);
+      this.show();
+    });
+    this.held = this.buttons('.held', cars, (car) => {
+      this.bets.cashOut(car);
+      this.chart.mark(car, true, this.bets.price[car]);
+      this.show();
+    });
+    // One stretch of the bar per car. With only two there is room for their pictures too.
+    this.bar.innerHTML = cars.map((car, i) => `<span style="--car: ${car.colors.body}">${cars.length > 2 ? '<b></b>' : i ? `<b></b>${vehicleTile(car)}` : `${vehicleTile(car)}<b></b>`}</span>`).join('');
     this.record = false;
     this.names = cars.map(({ name }) => name);
     this.chart.start(cars);
-    cars.forEach((car, i) => {
-      this.root.style.setProperty(`--car${i}`, car.colors.body);
-      for (const spot of [this.bar.querySelector(`[data-car="${i}"]`)!, this.sides[i].children[0], this.held[i].children[0]]) spot.innerHTML = vehicleTile(car);
-    });
     this.show();
   }
 
   /** `waiting` shows the start button, for races nobody else sets off. `at` is how far the race is, 0..1, or null before the start. */
-  update(chance: number, waiting: boolean, at: number | null): void {
+  update(chances: number[], waiting: boolean, at: number | null): void {
     this.go.hidden = !waiting;
-    this.bets.setChance(chance);
-    if (at !== null) this.chart.add(at, this.bets.price[0]);
+    this.bets.setChances(chances);
+    if (at !== null) this.chart.add(at, [...this.bets.price]);
     this.show();
   }
 
@@ -101,7 +110,7 @@ export class BetPanel {
       settings.bestWin = won;
       saveSettings();
     }
-    this.chart.add(1, winner ? 0 : 1);
+    this.chart.add(1, this.names.map((_, car) => (car === winner ? 1 : 0)));
     this.go.hidden = true;
     this.show();
     if (won > 0) jackpot(this.result, 'coins');
@@ -130,19 +139,23 @@ export class BetPanel {
   private show(): void {
     const { bets, names, amount } = this;
     const over = bets.winner !== null;
-    const first = Math.round(bets.price[0] * 100);
-    const percent = [first, 100 - first];
+    const percent = percentages(bets.price);
     put(this.purse, `${bets.bux} BUX`);
     put(this.best, settings.bestWin > 0 ? `Best win +${settings.bestWin}` : '');
     this.root.classList.toggle('over', over);
-    this.bar.style.setProperty('--share', `${over ? (bets.winner ? 0 : 100) : first}%`);
     this.bar.setAttribute('aria-label', names.map((name, i) => `${name} ${percent[i]}%`).join(', '));
-    this.bar.querySelectorAll('b').forEach((label, i) => put(label, over ? (bets.winner === i ? 'Winner!' : '') : `${percent[i]}%`));
+    ([...this.bar.children] as HTMLElement[]).forEach((part, i) => {
+      const share = over ? (bets.winner === i ? 100 : 0) : percent[i];
+      part.style.flexGrow = String(share);
+      // Too narrow for its number, which the car's button has as well.
+      part.classList.toggle('slim', names.length > 2 && share < 14);
+      put(part.querySelector('b')!, over ? (share ? 'Winner!' : '') : `${share}%`);
+    });
     this.stakes.forEach((button, i) => button.setAttribute('aria-pressed', String((STAKES[i] ?? null) === this.stake)));
     this.sides.forEach((button, car) => {
       button.disabled = over || amount <= 0 || amount > bets.bux;
       const pays = bets.pays(car, amount);
-      label(button, amount > 0 ? `Bet ${amount}` : 'No BUX', amount > 0 ? `win ${pays}` : 'left', `Bet ${amount} BUX on ${names[car]}, pays ${pays} if it wins`);
+      label(button, amount > 0 ? `Bet ${amount}` : 'No BUX', names.length > 2 ? `${percent[car]}% · ${amount > 0 ? `win ${pays}` : 'left'}` : amount > 0 ? `win ${pays}` : 'left', `Bet ${amount} BUX on ${names[car]}, pays ${pays} if it wins`);
     });
     this.held.forEach((button, car) => {
       button.hidden = over || bets.shares[car] <= 0;
@@ -152,6 +165,15 @@ export class BetPanel {
     this.result.hidden = !over;
     if (over) put(this.result, bets.placed ? (bets.won < 0 ? `You lost ${-bets.won} BUX` : `You won ${bets.won} BUX${bets.won ? '!' : ''}`) : 'No bets this time.');
   }
+}
+
+/** Whole percentages that still add up to 100. */
+function percentages(shares: number[]): number[] {
+  const whole = shares.map((share) => Math.floor(share * 100));
+  const left = 100 - whole.reduce((a, b) => a + b);
+  const order = shares.map((share, i) => ({ i, rest: share * 100 - whole[i] })).sort((a, b) => b.rest - a.rest);
+  for (const { i } of order.slice(0, left)) whole[i]++;
+  return whole;
 }
 
 /** The words beside a car's picture. `full` names the car, for screen readers. */

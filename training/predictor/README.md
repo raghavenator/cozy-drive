@@ -5,38 +5,46 @@ The chance comes from a small network that learned by watching races.
 
 ## How it learned
 
-1. **Watch.** 9,000 practice races between hard rivals, easy rivals and stand-in players, on all six trails. Every two
+1. **Watch.** 14,004 practice races between two, three or four cars: hard rivals, easy rivals and stand-in players, on all
+   six trails. Half the cars were steered by the autopilot and half by [the AI driver](../driver/README.md). Every two
    seconds it noted what the race looked like, and at the end, who won.
-2. **Learn.** The network has 416 numbers. It scores each car's position in the race, and the difference between the two
-   scores becomes a chance. The two chances always add up to 100%.
-3. **Test.** 6,300 races to learn from, 900 to decide when to stop, and 1,800 it never saw for the results below.
+2. **Learn.** The network has 464 numbers. It compares two cars at a time. A car's score is the sum of its comparisons with
+   all the others, and the scores become chances that add up to 100%. So one network works for any number of cars.
+3. **Test.** 9,802 races to learn from, 1,401 to decide when to stop, and 2,801 it never saw for the results below.
 
 This is supervised learning: every example comes with the right answer. The rival learned differently, by
 [trying things and keeping what won](../rival/README.md).
 
-## Results on the 1,800 unseen races
+## Results on the 2,801 unseen races
 
-| Moment in the race | Picks the winner | Guessing "whoever is ahead" |
-|---|---|---|
-| At the start | 76% | 51% |
-| First quarter | 80% | 54% |
-| Second quarter | 84% | 60% |
-| Third quarter | 87% | 66% |
-| Last quarter | 92% | 80% |
-| All moments | 86% | 65% |
+How often it picks the winner, next to guessing "whoever is ahead":
 
-For betting, the percentage matters more than the pick. When it says 75%, that car should win about 75 times in 100:
+| Moment in the race | 2 cars | 3 cars | 4 cars |
+|---|---|---|---|
+| At the start | 77% (45%) | 63% (35%) | 55% (27%) |
+| First half | 80% (55%) | 69% (43%) | 65% (38%) |
+| Second half | 87% (73%) | 80% (66%) | 79% (67%) |
+| All moments | 83% (64%) | 74% (54%) | 72% (52%) |
 
-| It says | 55% | 65% | 75% | 86% | 97% |
-|---|---|---|---|---|---|
-| Won, all races | 55% | 63% | 79% | 88% | 97% |
-| Won, with a player | 53% | 62% | 74% | 86% | 97% |
-| Won, hard against hard | 56% | 72% | 81% | 90% | 96% |
+For betting, the percentage matters more than the pick. When it says 68%, that car should win about 68 times in 100:
 
-- Two easy rivals are the hardest to call: 66%.
-- Between two hard rivals the odds often move early, to 90% or so before halfway. The table shows that is mostly earned: a
-  car that far ahead does usually win.
+| It says about | 2% | 17% | 32% | 50% | 68% | 83% | 97% |
+|---|---|---|---|---|---|---|---|
+| Won, 2 cars | 3% | 16% | 35% | 50% | 65% | 84% | 97% |
+| Won, 3 cars | 3% | 20% | 36% | 48% | 64% | 78% | 95% |
+| Won, 4 cars | 2% | 18% | 33% | 48% | 66% | 80% | 96% |
+
+- With three or four cars it is a few points too sure of its favourites.
+- The desert is the hardest trail to call: 68%.
+- **It did not need to know who steers.** Trained again without that input, it did as well: 76.6% against 76.4%, with
+  almost the same error (0.315 against 0.313). Speed and position already say enough.
+- The first version had only watched two cars steered by the autopilot. On the new two-car races it picks as well, 83%, but
+  its percentages are a little further off: an error of 0.240 against 0.228. It gave an AI driver 50% against an
+  autopilot, where the AI driver won 55%.
 - **The players were programs.** How good the odds are when a real person drives has not been measured.
+
+"Error" is the Brier score: the squared distance between the chances and what happened, added up over the cars. Lower is
+better.
 
 ## How the betting works
 
@@ -50,8 +58,9 @@ current price. There is no house cut, and your bets do not move the price.
 
 ```
 npx rolldown training/predictor/train.ts --platform node -f esm -o training/models/predictor.mjs
-node training/models/predictor.mjs watch 9000
+node training/models/predictor.mjs watch 14000
 node training/models/predictor.mjs learn
+node training/models/predictor.mjs learn blind
 ```
 
-`learn` prints the results and writes `src/race/odds.json`. Run both again whenever the rivals or race speeds change.
+`learn` prints the results and writes `src/race/odds.json`. `learn blind` hides who steers, and only prints. Run both again whenever the rivals or race speeds change.

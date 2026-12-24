@@ -73,17 +73,18 @@ about 7: both wrong ones, and 5 it already had right.
 
 ![Two cars racing](images/race.jpg)
 
-Two cars with the same engine, which can boost, overtake or block. You command yours by typing or tapping, and the race
-does not start until you have. The other car is a rival that makes its own moves, or yours to command as well. You can also
-let two rivals race each other and just watch.
+Two to four cars with the same engine, which can boost, overtake or block. You command yours by typing or tapping, and the race
+does not start until you have. The others are rivals that make their own moves, or yours to command as well. You can also
+let rivals race each other and just watch. In a bigger race, a rival thinks about the car just ahead of it, or the one
+just behind when it leads.
 
 The rival is a second, much smaller model: 232 numbers that learned by racing 46,080 times, with nobody telling it which
 moves are good. It worked out that boosts are best saved for the end. In new races at equal speed it beats the best
 hand-written driver about six times out of ten. During a race you can watch its network
 decide, with the main reason for each choice. [How it learned, and all the results](../training/rival/README.md).
 
-A third model, 416 numbers, watched 9,000 races and predicts who will win. Its percentages are the odds when you bet BUX,
-the game's pretend points. Halfway through a race it picks the winner about 85% of the time.
+A third model, 464 numbers, watched 14,000 races and predicts who will win. Its percentages are the odds when you bet BUX,
+the game's pretend points. In the second half of a race it picks the winner 87% of the time with two cars, and 79% with four.
 [How it learned, and how honest its percentages are](../training/predictor/README.md).
 
 ## Decisions worth explaining

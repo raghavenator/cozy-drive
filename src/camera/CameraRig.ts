@@ -18,12 +18,15 @@ export class CameraRig {
   private arrival: { center: Vector3; angle: number; ease: number; scale: number } | null = null;
   /** Slow beauty shot of the parked car behind the title screen. */
   title = false;
-  /** Both cars of a race, the one to follow first, and which way the trail runs. `solo` ignores the second car. */
-  race: { cars: [Object3D, Object3D]; yaw: number; solo: boolean } | null = null;
+  /** The cars of a race, the one to follow first, and which way the trail runs. `solo` ignores the others. */
+  race: { cars: Object3D[]; yaw: number; solo: boolean } | null = null;
   /** Share of the screen's height, from the top, that message boxes cover. The view moves down to clear them. */
   covered = 0;
   /** The same from the bottom, for bets on phones and two rivals' thoughts on computers. The view moves up. */
   coveredBelow = 0;
+  /** Share of the screen's width, from the left, for a phone on its side. The view moves right. */
+  coveredLeft = 0;
+  private aside = 0;
   private lowered = 0;
   private readonly raceView = { gap: 0, x: 0, y: 0, z: 0, yaw: 0, fresh: true };
   private titleTime = 0;
@@ -34,6 +37,9 @@ export class CameraRig {
   private slope = 0;
   private readonly forward = new Vector3();
   private readonly focus = new Vector3();
+  private readonly low = new Vector3();
+  private readonly high = new Vector3();
+  private readonly reach = new Vector3();
   private readonly look = new Vector3();
   private readonly smoothRotation = new Quaternion();
   private readonly level = new Quaternion();
@@ -142,9 +148,10 @@ export class CameraRig {
     const up = this.coveredBelow > 0 ? clamp((1.1 - this.coveredBelow) / 2 - usual, -0.32, 0) : 0;
     const want = !driving ? 0 : this.covered > 0 ? clamp((1 + this.covered - this.coveredBelow) / 2 - usual, -0.2, 0.32) : up;
     this.lowered = damp(this.lowered, want, 4, dt);
+    this.aside = damp(this.aside, driving ? this.coveredLeft / 2 : 0, 4, dt);
     const { camera } = this;
-    if (Math.abs(this.lowered) < 0.002) camera.clearViewOffset();
-    else camera.setViewOffset(camera.aspect, 1, 0, -this.lowered, camera.aspect, 1);
+    if (Math.abs(this.lowered) < 0.002 && this.aside < 0.002) camera.clearViewOffset();
+    else camera.setViewOffset(camera.aspect, 1, -this.aside * camera.aspect, -this.lowered, camera.aspect, 1);
   }
 
   private placeTitle(car: Object3D, dt: number): void {
@@ -165,18 +172,28 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  private placeRace({ cars: [first, second], yaw, solo }: NonNullable<CameraRig['race']>, dt: number): void {
+  private placeRace({ cars: [first, ...others], yaw, solo }: NonNullable<CameraRig['race']>, dt: number): void {
     const c = cameraConfig.race;
     const v = this.raceView;
-    const apart = first.position.distanceTo(second.position);
-    // 1 = frame both cars, 0 = the other one is out of reach, so stay with the leader.
-    const both = solo ? 0 : 1 - smoothstep(c.gapFrom, c.gapTo, apart);
-    const share = both / 2;
+    // How far the group reaches from the car in front, and the box round it.
+    let gap = 0;
+    const { low, high } = this;
+    low.copy(first.position);
+    high.copy(first.position);
+    for (const { position } of solo ? [] : others) {
+      const apart = first.position.distanceTo(position);
+      // 1 = part of the group, 0 = out of reach.
+      const near = 1 - smoothstep(c.gapFrom, c.gapTo, apart);
+      gap = Math.max(gap, Math.min(apart, c.gapTo) * near);
+      this.reach.copy(first.position).lerp(position, near);
+      low.min(this.reach);
+      high.max(this.reach);
+    }
     const follow = v.fresh ? 1e6 : c.follow;
-    v.gap = damp(v.gap, Math.min(apart, c.gapTo) * both, follow, dt);
-    v.x = damp(v.x, lerp(first.position.x, second.position.x, share), v.fresh ? 1e6 : 7, dt);
-    v.y = damp(v.y, lerp(first.position.y, second.position.y, share), follow, dt);
-    v.z = damp(v.z, lerp(first.position.z, second.position.z, share), v.fresh ? 1e6 : 7, dt);
+    v.gap = damp(v.gap, gap, follow, dt);
+    v.x = damp(v.x, (low.x + high.x) / 2, v.fresh ? 1e6 : 7, dt);
+    v.y = damp(v.y, (low.y + high.y) / 2, follow, dt);
+    v.z = damp(v.z, (low.z + high.z) / 2, v.fresh ? 1e6 : 7, dt);
     v.yaw = v.fresh ? yaw : dampAngle(v.yaw, yaw, 2, dt);
     v.fresh = false;
 

@@ -104,7 +104,7 @@ and says when the autopilot is helping.
 - It copies its teacher, and its extra wins were not something it was taught or rewarded for.
 - It passes a steady car a little less often than the autopilot.
 - Practice drives have no trees, so a shoved car could hit one in the game.
-- The win predictor learned from races between autopilots, so its odds would be off with this driver in a race.
+- It has only practised in races between two cars. In the game it also races three others.
 
 ## Run it
 

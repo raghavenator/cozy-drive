@@ -10,7 +10,7 @@ Pick one of six places and three cars, then drive a trail from A to a landmark a
 
 ![Typing to the car](docs/images/talk.jpg)
 
-Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you pick two cars, then command one against a rival that taught itself to race, command both, or watch two rivals race and see what each one is thinking. Each car can be steered by ordinary code or by [an AI driver that learned to drive](training/driver/README.md). You can also bet BUX, pretend points, on who wins, with live odds from [a network that watched 9,000 races](training/predictor/README.md). A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
+Pick **AI mode** on the title screen. In a **single drive** you type what you want: "take it slow", "make it sunset", "do a drift". In an **AI race** you pick two to four cars. Command one against rivals that taught themselves to race, command several, or watch the rivals race and see what each one is thinking. Each car can be steered by ordinary code or by [an AI driver that learned to drive](training/driver/README.md). You can also bet BUX, pretend points, on who wins, with live odds from [a network that watched 14,000 races](training/predictor/README.md). A small language model, trained for this game, reads the messages in your browser, with no server and no cost per message. [How it was built, and how well it works](docs/talk-to-the-car.md).
 
 ## Run it
 
@@ -31,7 +31,7 @@ Then open http://localhost:5173. `npm test` runs the physics and world tests and
 | Left / Right | Steer |
 | Space | Handbrake |
 | R | Gently put the car back on its wheels |
-| C | Chase or hood camera. In an AI race: follow both cars, the first or the second |
+| C | Chase or hood camera. In an AI race: follow all the cars, or one of them |
 | H | Headlights |
 | M | Mute |
 | P | Photo mode: freezes the car, drag to orbit, scroll to zoom |
@@ -62,7 +62,7 @@ Changes in the tuning panel are live but not saved. Use "Copy settings as JSON" 
 - `src/vehicle` splits each car in three: `DriveInput` (smooths keys), `VehiclePhysics` (suspension rays and tyre forces, no rendering) and `VehicleModel` (meshes, no physics).
 - `src/world` builds one place from an environment and a seed. `Terrain` is the pure height function, `Route` is the trail, `TerrainChunks` and `Foliage` draw what is near the car, and `World` ties them together. Physics only sees the `Ground` interface, a single `raycast` method. Rapier can implement that later without changing the suspension or tyre code. Trees, rocks and buildings are simple circles that nudge the car away through `VehiclePhysics.pushFrom`.
 - `src/talk` is **Talk to the car**, the single drive of AI mode. A `Brain` turns a typed sentence into a `Command` from the fixed list in `commands.ts`, and `Autopilot` and `TalkMode` carry it out. `ModelBrain` runs the trained model in a worker and falls back to `wordMatcher` if it cannot load. `examples.ts` has the messages to tap. Speeds and distances are in `src/config/autopilot.ts`.
-- `src/race` is the **AI race**: two cars on one trail. `RivalBrain` is the rival's small network and `rival.json` its trained numbers ([how it learned](training/rival/README.md)). The steering is done by the autopilot, which is ordinary code, or by `DriverBrain`, [a small network that learned to drive by copying it](training/driver/README.md). `Odds` is the win predictor and `Bets` the betting rules. `Race` has the rules and the racing moves, tuned in `src/config/race.ts`.
+- `src/race` is the **AI race**: two to four cars on one trail. `RivalBrain` is the rival's small network and `rival.json` its trained numbers ([how it learned](training/rival/README.md)). The steering is done by the autopilot, which is ordinary code, or by `DriverBrain`, [a small network that learned to drive by copying it](training/driver/README.md). `Odds` is the win predictor and `Bets` the betting rules. `Race` has the rules and the racing moves, tuned in `src/config/race.ts`.
 - `training` has the Python scripts and sentences behind the model.
 - `src/environments` holds environment configs. `trail` in each one sets the route: its seed, length, bends and where B lies. Adding `trail.climb` turns it into an off-road climb, as in Desert Sunset Mesas: total height, number of steep pitches, how often obstacles come and how tough they are. `src/world/Climb.ts` shapes the ledges, humps, slabs, dips, leaning stretches, loose sand and boulders. AI mode clears the boulders, which only held the cars up.
 - `src/sky` has the dome, stars and moon. `AuroraMap` draws the aurora into a small texture of the upper sky, and the dome, the snow and the lake ice all read from it, so the reflections always match.

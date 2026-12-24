@@ -99,6 +99,6 @@ export interface VehicleConfig {
     tyre: string;
     accent: string;
   };
-  /** Name and paint of the second car when two of these race each other. */
+  /** Name and paint of the second one when two of these race each other. */
   twin: { name: string; body: string };
 }

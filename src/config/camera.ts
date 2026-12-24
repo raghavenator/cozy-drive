@@ -28,7 +28,7 @@ export const cameraConfig = {
     tilt: 0.55,
     smoothing: 14,
   },
-  /** AI race mode: behind both cars, pulling back as they spread out. */
+  /** AI race mode: behind the cars, pulling back as they spread out. */
   race: {
     /** Where the car usually is on screen, 0 = top, 1 = bottom. */
     screenY: 0.48,

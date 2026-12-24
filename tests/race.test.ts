@@ -13,7 +13,7 @@ import rivals from '../src/race/rival.json';
 import { decide, ponder, Rival, WEIGHTS } from '../src/race/RivalBrain';
 import { Autopilot } from '../src/talk/Autopilot';
 import { NOTHING } from '../src/talk/commands';
-import { rivalOf, vehicles } from '../src/vehicle';
+import { lineup, vehicles } from '../src/vehicle';
 import { VehiclePhysics } from '../src/vehicle/VehiclePhysics';
 import { Terrain } from '../src/world/Terrain';
 
@@ -129,7 +129,7 @@ it('lets the camera stay with either car, or frame both while they are close', (
     o.position.set(terrain.route.xAt(z), terrain.heightAt(terrain.route.xAt(z), z), z);
     return o;
   };
-  const watch = (cars: [Object3D, Object3D], solo: boolean) => {
+  const watch = (cars: Object3D[], solo: boolean) => {
     rig.race = { cars, yaw: 0, solo };
     rig.snap(cars[0]);
     for (let t = 0; t < 4; t += DT) rig.update(cars[0], car, DT);
@@ -143,12 +143,53 @@ it('lets the camera stay with either car, or frame both while they are close', (
   expect(alone).toBeLessThan(toFront);
   const [far] = watch([back, at(400)], true);
   expect(far).toBeLessThan(30);
+  // With four cars, one that is far behind does not pull the camera away.
+  const [first, second] = watch([front, back, at(155), at(20)], false);
+  expect(first).toBeCloseTo(toFront, 0);
+  expect(second).toBeCloseTo(toBack, 0);
+});
+
+describe('a race between four cars', () => {
+  const terrain = new Terrain(environments[0], environments[0].trail.seed);
+  const line = (grid?: number[]) => {
+    const race = new Race([0, 1, 2, 0].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)));
+    for (const racer of race.racers) racer.self = true;
+    race.start(terrain, 0, grid);
+    return race;
+  };
+  const put = (race: Race, ...at: number[]) => at.forEach((z, i) => race.racers[i].car.placeAt(terrain.route.xAt(z), z, 0));
+
+  it('starts in two rows, in the places given', () => {
+    const z = line([2, 0, 3, 1]).racers.map(({ car }) => car.position.z);
+    expect(z[1]).toBeCloseTo(z[3], 0);
+    expect(z[0]).toBeCloseTo(z[2], 0);
+    expect(z[1] - z[0]).toBeCloseTo(raceConfig.row, 0);
+  });
+
+  it('pits every car against the one just ahead, and the leader against the one behind', () => {
+    const race = line();
+    const [a, b, c, d] = race.racers;
+    put(race, 100, 130, 115, 60);
+    expect(race.standings).toEqual([b, c, a, d]);
+    expect([a, b, c, d].map((racer) => race.rivalOf(racer))).toEqual([c, c, b, a]);
+    race.clock = 1;
+    race.use('overtake', a, terrain);
+    expect(a.target).toBe(c);
+  });
+
+  it('brings everyone home, and ranks them in the order they came in', () => {
+    const race = line();
+    for (let t = 0; t < 160 && race.finished.length < 4; t += DT) race.step(DT, terrain, () => {});
+    expect(race.finished).toHaveLength(4);
+    expect(race.standings).toEqual(race.finished);
+    expect(race.over).toBe(true);
+  }, 30000);
 });
 
 describe('the start of a race', () => {
   const terrain = new Terrain(environments[0], environments[0].trail.seed);
   const setUp = () => {
-    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)));
     race.start(terrain);
     const run = (seconds: number) => {
       for (let t = 0; t < seconds; t += DT) race.step(DT, terrain, () => {});
@@ -197,7 +238,7 @@ describe('the rival', () => {
   const terrain = new Terrain(environments[5], environments[5].trail.seed);
 
   it('needs nobody to tell it how to race', () => {
-    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)));
     race.racers[1].self = true;
     race.start(terrain);
     expect(race.waiting).toBe(true);
@@ -206,7 +247,7 @@ describe('the rival', () => {
   });
 
   it('starts by itself when both cars are rivals', () => {
-    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)));
     for (const racer of race.racers) racer.self = true;
     race.start(terrain);
     expect(race.waiting).toBe(false);
@@ -214,7 +255,7 @@ describe('the rival', () => {
 
   it.each(['easy', 'hard'] as const)('%s beats a car of the same speed that makes no moves, within the rules', (level) => {
     expect(rivals[level]).toHaveLength(WEIGHTS);
-    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)) as [VehiclePhysics, VehiclePhysics]);
+    const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground)));
     race.start(terrain);
     const [other, me] = race.racers;
     for (const racer of race.racers) {
@@ -250,7 +291,7 @@ it('clears the boulders off the desert trail for AI mode, and puts them back', (
 });
 
 it('goes faster in a race than on a single drive', () => {
-  const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), new Terrain(environments[0], 1).ground)) as [VehiclePhysics, VehiclePhysics]);
+  const race = new Race([0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), new Terrain(environments[0], 1).ground)));
   const { pilot } = race.racers[0];
   const single = new Autopilot(() => {});
   for (const [speed, racing, alone] of [['fast', raceConfig.speeds.fast, autopilotConfig.fast], ['faster', raceConfig.speeds.fastest, autopilotConfig.fastest]] as const) {
@@ -263,16 +304,23 @@ it('goes faster in a race than on a single drive', () => {
 });
 
 describe('choosing cars', () => {
-  it('lets any two cars race, and repaints the second of a pair', () => {
-    for (const own of vehicles) for (const other of vehicles) {
-      settings.rivalVehicle = other.id;
-      const rival = rivalOf(own);
-      expect(rival.id).toBe(other.id);
-      expect(rival.name).not.toBe(own.name);
-      expect(rival.colors.body).not.toBe(own.colors.body);
-      expect(rivalOf(own)).toBe(rival);
+  const race = (...ids: string[]) => {
+    settings.racers = ids.map((vehicle) => ({ vehicle, level: 'easy', wheel: 'autopilot' }));
+    return lineup(vehicles.find(({ id }) => id === ids[0])!);
+  };
+
+  it('lets any four cars race, and no two look the same', () => {
+    const ids = vehicles.map(({ id }) => id);
+    for (const a of ids) for (const b of ids) for (const c of ids) for (const d of ids) {
+      const cars = race(a, b, c, d);
+      expect(cars.map(({ id }) => id)).toEqual([a, b, c, d]);
+      expect(new Set(cars.map(({ name }) => name)).size).toBe(4);
+      expect(new Set(cars.map(({ colors }) => colors.body)).size).toBe(4);
     }
+    // The player's own car keeps its paint.
+    expect(race('suv', 'suv')[0]).toBe(vehicles[1]);
   });
+
 });
 
 describe('the AI driver', () => {

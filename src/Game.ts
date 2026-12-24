@@ -25,7 +25,7 @@ import { Hud } from './ui/Hud';
 import { PauseMenu } from './ui/PauseMenu';
 import { TitleScreen } from './ui/TitleScreen';
 import { TouchControls } from './ui/TouchControls';
-import { rivalOf, vehicles } from './vehicle';
+import { lineup, vehicles } from './vehicle';
 import { DriveInput, type DriveKeys } from './vehicle/DriveInput';
 import type { VehicleConfig } from './vehicle/types';
 import { VehicleModel } from './vehicle/VehicleModel';
@@ -151,7 +151,7 @@ export class Game {
       vehicles,
       onEnvironment: (env) => this.changeEnvironment(env),
       onVehicle: (vehicle) => this.changeVehicle(vehicle),
-      onRival: (vehicle) => this.changeRival(vehicle),
+      onRacer: (i, vehicle) => this.changeRacer(i, vehicle),
       onSettings: () => {
         saveSettings();
         this.applySettings();
@@ -214,6 +214,7 @@ export class Game {
     this.rig.covered = touch ? Math.max(this.talk.bottom, this.race.bottom) / window.innerHeight : 0;
     const below = !this.racing ? 0 : touch ? this.race.betsHeight : this.race.wideOpen ? window.innerHeight - this.race.top : 0;
     this.rig.coveredBelow = below / window.innerHeight;
+    this.rig.coveredLeft = this.racing ? this.race.side / window.innerWidth : 0;
     if (!this.menu.open) this.rig.update(car, this.physics, dt);
     this.updateLight(dt);
     this.sky.update(this.renderer, this.time, dt, camera.position, car.position);
@@ -344,17 +345,18 @@ export class Game {
     this.startDrive();
   }
 
-  /** Pick the second car in a race. */
-  private changeRival(vehicle: VehicleConfig): void {
-    settings.rivalVehicle = vehicle.id;
+  /** Pick one of the cars in a race. The first is the player's own. */
+  private changeRacer(i: number, vehicle: VehicleConfig): void {
+    if (!i) return this.changeVehicle(vehicle);
+    settings.racers[i].vehicle = vehicle.id;
     saveSettings();
     this.title.refresh(this.env, this.vehicle);
   }
 
   private changeVehicle(vehicle: VehicleConfig): void {
     if (vehicle === this.vehicle) return;
-    // The other racer stays the same car.
-    settings.rivalVehicle = rivalOf(this.vehicle).id;
+    // The other racers stay the same cars.
+    lineup(this.vehicle).forEach(({ id }, i) => (settings.racers[i].vehicle = i ? id : vehicle.id));
     this.vehicle = vehicle;
     settings.vehicle = vehicle.id;
     saveSettings();

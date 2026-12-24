@@ -777,7 +777,7 @@ body {
   cursor: pointer;
 }
 
-/* A race picks both cars here, side by side, instead of one further down. */
+/* A race picks its cars here, side by side, instead of one further down. */
 .racers {
   display: none;
   flex: none;
@@ -802,7 +802,33 @@ body {
   background: rgba(255, 246, 230, 0.13);
 }
 
+.racers [hidden] {
+  display: none;
+}
+
+.racers .add {
+  padding: 10px;
+  border: 2px dashed rgba(255, 246, 230, 0.4);
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.racers .add:hover {
+  background: rgba(255, 246, 230, 0.13);
+}
+
+/* With two cars it is a slim row below them, with three it fills the last place. */
+.racers:has(.racer:nth-child(3)[hidden]) .add {
+  grid-column: 1 / -1;
+}
+
 .title .racer h2 {
+  position: relative;
   margin: 0 4px 7px;
   font-size: 15px;
   font-weight: 800;
@@ -843,6 +869,17 @@ body {
   cursor: pointer;
 }
 
+.racer h2 [data-remove] {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 30px;
+  padding: 2px 0 4px;
+  border-radius: 10px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
 .racer button:hover {
   background: rgba(255, 246, 230, 0.24);
 }
@@ -864,6 +901,19 @@ body {
   align-items: center;
   gap: 10px 22px;
   margin-top: clamp(10px, 2vh, 26px);
+}
+
+/* Drive stays in reach while a long list of cars scrolls behind it. */
+@media (min-width: 821px) and (min-height: 501px) {
+  .title.race footer {
+    position: sticky;
+    bottom: calc(-1 * clamp(14px, 2.6vh, 38px));
+    z-index: 1;
+    margin-inline: -34px;
+    margin-bottom: calc(-1 * clamp(14px, 2.6vh, 38px));
+    padding: 12px 34px clamp(14px, 2.6vh, 38px);
+    background: var(--panel-from);
+  }
 }
 
 .title .drive {
@@ -1495,6 +1545,7 @@ body:not(.touch) .touch-only {
 
 .touch .race-count {
   top: calc(var(--boxes) + 6px);
+  left: var(--side);
   font-size: 52px;
   line-height: 1.1;
 }
@@ -1568,16 +1619,46 @@ body:not(.touch) .touch-only {
   justify-content: space-between;
   align-items: center;
   height: 30px;
-  gap: 7px;
-  padding: 0 5px;
+  gap: 3px;
   border-radius: 10px;
-  background: linear-gradient(to right, var(--car0) calc(var(--share) - 2px), var(--cream) calc(var(--share) - 2px) calc(var(--share) + 2px), var(--car1) calc(var(--share) + 2px));
+  background: var(--cream);
   overflow: hidden;
 }
 
-/* Pushes the two sides apart. */
-.bets .odds b:nth-of-type(2) {
-  margin-left: auto;
+/* One car's share of the bar. */
+.bets .odds span {
+  flex: 1 1 0;
+}
+
+.bets .odds > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  background: var(--car);
+}
+
+.bets .odds .car-tile {
+  flex: none;
+}
+
+/* The outer ends keep their picture, however small the share. */
+.bets:not(.many) .odds > span {
+  position: relative;
+  padding: 0 5px;
+}
+
+.bets:not(.many) .odds > span:last-child {
+  justify-content: flex-end;
+}
+
+.bets.many .odds > span {
+  justify-content: center;
+}
+
+.bets .odds .slim b {
+  display: none;
 }
 
 .bets .odds b {
@@ -1593,6 +1674,24 @@ body:not(.touch) .touch-only {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 6px;
+}
+
+.bets.many .sides,
+.bets.many .held {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+}
+
+.bets.many .sides button,
+.bets.many .held button {
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 4px 4px 7px;
+}
+
+.bets.many .sides .car-tile,
+.bets.many .held .car-tile {
+  width: 40px;
 }
 
 .bets canvas {
@@ -1675,11 +1774,7 @@ body:not(.touch) .touch-only {
 }
 
 .bets .sides button {
-  box-shadow: inset 0 0 0 2px var(--car0);
-}
-
-.bets .sides button:last-child {
-  box-shadow: inset 0 0 0 2px var(--car1);
+  box-shadow: inset 0 0 0 2px var(--car);
 }
 
 .bets .go {
@@ -1778,6 +1873,28 @@ body:not(.touch) .touch-only {
 
   .touch .bets .sides button {
     padding-inline: 6px;
+  }
+
+  /* Bets and sales on four cars, side by side. */
+  .touch .bets.many .odds {
+    min-width: 116px;
+  }
+
+  .touch .bets.many .stakes {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .touch .bets.many .sides button {
+    min-width: 138px;
+  }
+
+  .touch .bets.many .held button {
+    padding: 4px 6px;
+  }
+
+  .touch .bets.many .held .car-tile {
+    width: 28px;
   }
 }
 
@@ -2449,6 +2566,193 @@ body:not(.touch) .touch-only {
 
 .touch .thinking .why {
   font-size: 15px;
+}
+
+/* ---------- Three or four cars ---------- */
+
+.race-boxes nav,
+.race-boxes .talk[hidden] {
+  display: none;
+}
+
+/* Four narrow boxes: how much it favours each move, instead of the whole network. */
+.race-boxes.many:not(.tabbed) {
+  gap: 12px;
+}
+
+.race-boxes.many:not(.tabbed) .talk.quiet {
+  max-width: 440px;
+}
+
+.race-boxes.many:not(.tabbed) .thinking canvas {
+  display: none;
+}
+
+.race-boxes.many:not(.tabbed) .thinking:not(.closed) .moves {
+  display: grid;
+  grid-template-columns: 1.25fr 0.8fr;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.race-boxes.many:not(.tabbed) header {
+  margin-right: 0;
+  font-size: 13px;
+}
+
+.race-boxes.many:not(.tabbed) .thinking .toggle {
+  position: static;
+  float: right;
+  margin-left: 8px;
+}
+
+.race-boxes.many:not(.tabbed) .thinking .decision {
+  font-size: 22px;
+}
+
+.race-boxes.many:not(.tabbed) .thinking .why {
+  min-height: 2.6em;
+  padding-right: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* What its AI driver sees goes below its thoughts, where the box is wide enough. */
+.race-boxes.many:not(.tabbed) .talk.quiet {
+  display: flex;
+  flex-direction: column;
+}
+
+.race-boxes.many:not(.tabbed) .talk .driving.shown {
+  position: static;
+  order: 1;
+  flex-direction: row;
+  gap: 10px;
+  margin: 8px 4px 0;
+}
+
+.race-boxes.many:not(.tabbed) .driving canvas {
+  width: 163px;
+  height: 52px;
+}
+
+.race-boxes.many:not(.tabbed) .driving small {
+  display: none;
+}
+
+.race-boxes.many:not(.tabbed) .talk.quiet .driving.shown + .thinking :is(.decision, .why) {
+  padding-right: 0;
+}
+
+/* Small screens: one box at a time, and a button for each car. */
+.race-boxes.tabbed {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.race-boxes.tabbed.shown nav {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  max-width: 440px;
+  pointer-events: auto;
+}
+
+.race-boxes.tabbed .talk:not(.picked) {
+  display: none;
+}
+
+/* A phone on its side: the box on the left, the cars on the right. */
+.touch .race-boxes.beside {
+  right: auto;
+  width: min(46%, 380px);
+}
+
+.race-boxes.beside .talk {
+  padding: 7px 11px 9px;
+}
+
+.race-boxes.beside .talk p {
+  font-size: 15px;
+}
+
+.race-boxes.beside .talk :is(.message, .examples) {
+  margin-top: 5px;
+}
+
+.race-boxes.beside .talk input,
+.race-boxes.beside .talk .message button {
+  padding-block: 7px;
+}
+
+.race-boxes.beside .talk .examples button {
+  padding-block: 6px;
+}
+
+.race-boxes.beside .thinking .decision {
+  font-size: 16.5px;
+}
+
+/* Left of the Hide button. */
+.touch .race-boxes.beside .talk.quiet .driving {
+  top: 34px;
+  right: 66px;
+}
+
+.touch .race-boxes.beside .talk.quiet .driving canvas {
+  width: 110px;
+  height: 35px;
+}
+
+.touch .race-boxes.beside .talk.quiet .driving.shown + .thinking :is(.decision, .why) {
+  padding-right: 174px;
+}
+
+.touch .race-boxes.beside .talk.quiet .driving.shown + .thinking .why,
+.race-boxes.beside .thinking .why {
+  min-height: 2.6em;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.touch .race-boxes.beside .thinking:not(.closed) .moves {
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.race-boxes.beside .thinking .moves span {
+  padding: 4px 0;
+  font-size: 12.5px;
+}
+
+.race-boxes nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: var(--ink);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.race-boxes nav button[aria-pressed='true'] {
+  border-color: #ffd98a;
+}
+
+.race-boxes nav .car-tile {
+  width: 26px;
+}
+
+.race-boxes nav small {
+  font-size: 12px;
+  font-weight: 800;
 }
 
 /* The big words already say what it is doing. */

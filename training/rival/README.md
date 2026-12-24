@@ -108,9 +108,12 @@ overtook beat one cruising at 21 in 32 of 32 races. Now a car going flat out and
 
 ## Two rivals
 
-The game can also let both cars drive themselves. They then race at the same speed, 24 m/s give or take 0.4, so only their
+The game can also let every car drive itself. They then race at the same speed, 24 m/s give or take 0.4, so only their
 thinking differs. In 160 such races on five trails (`duel.ts`), hard beat easy 154 times. When hard raced itself, the first
 car won 49 of 80.
+
+The rival only ever trained against one other car. In races between three or four it looks at the car just ahead, or the
+one just behind when it leads. In 72 races between two hard and two easy rivals, a hard one won 70.
 
 ## Run it
 

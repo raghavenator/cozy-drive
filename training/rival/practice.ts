@@ -2,6 +2,8 @@
 import type { SurfaceId } from '../../src/config/surfaces';
 import { lerp } from '../../src/core/math';
 import { environments } from '../../src/environments';
+import driving from '../../src/race/driver.json';
+import { AiDriver } from '../../src/race/DriverBrain';
 import { Race, raceCar } from '../../src/race/Race';
 import { allowed, type Choice, decide, play, THINK } from '../../src/race/RivalBrain';
 import { vehicles } from '../../src/vehicle';
@@ -58,7 +60,7 @@ export function trail(i: number, seed = environments[i].trail.seed) {
 export const TRAILS = environments.length;
 export const trailName = (i: number) => environments[i].id;
 
-const ahead = (race: Race, i: number) => race.racers[i].car.position.z - race.racers[1 - i].car.position.z;
+const ahead = (race: Race, i: number) => race.lead(race.racers[i], race.rivalOf(race.racers[i]));
 const left = (race: Race, i: number, terrain: Terrain) => terrain.goal.z - race.racers[i].car.position.z;
 
 /** Stand-ins for a player. `careful` ones play well, others less so. */
@@ -86,7 +88,7 @@ export const drivers: Record<string, Driver> = {
   /** Answers a boost or an overtake with its own boost. Never used in training. */
   copycat: (race, i) => {
     const can = allowed(race, race.racers[i]);
-    const other = race.racers[1 - i];
+    const other = race.rivalOf(race.racers[i]);
     if (can.boost && (other.boosting > 0 || other.passing > 0)) return 'boost';
     return can.overtake && ahead(race, i) < -8 ? 'overtake' : 'wait';
   },
@@ -104,16 +106,17 @@ export function randomFrom(seed: number): () => number {
   };
 }
 
-export interface Setup { trail: number; paces: [number, number]; cars: [number, number]; seed: number; /** Metres of trail to skip. */ from?: number; /** Use the game's exact ground. */ exact?: boolean }
+export interface Setup { trail: number; paces: number[]; cars: number[]; /** Places at the start, for more than two cars. */ grid?: number[]; seed: number; /** Which cars the AI driver steers. Without it, the autopilot does. */ ai?: boolean[]; /** Metres of trail to skip. */ from?: number; /** Use the game's exact ground. */ exact?: boolean }
 
-/** One race. Returns by how many seconds car 0 won, negative when it lost. */
-export function raceOnce(setup: Setup, pair: [Driver, Driver], used?: number[]): number {
+/** One race with a driver for each car, until the first is home. */
+export function hold(setup: Setup, pair: Driver[], used?: number[]): Race {
   const { terrain, quick } = trail(setup.trail);
   const ground = setup.exact ? terrain.ground : quick;
-  const cars = setup.cars.map((v) => new VehiclePhysics(raceCar(vehicles[v]), ground)) as [VehiclePhysics, VehiclePhysics];
+  const cars = setup.cars.map((v) => new VehiclePhysics(raceCar(vehicles[v]), ground));
   const race = new Race(cars);
   const random = randomFrom(setup.seed);
-  race.start(terrain, setup.from ?? 0);
+  setup.ai?.forEach((on, i) => { if (on) race.racers[i].driver = new AiDriver(driving); });
+  race.start(terrain, setup.from ?? 0, setup.grid);
   race.racers.forEach((racer, i) => {
     racer.ready = true;
     racer.pilot.cruise = setup.paces[i];
@@ -134,6 +137,11 @@ export function raceOnce(setup: Setup, pair: [Driver, Driver], used?: number[]):
       if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
     });
   }
+  return race;
+}
+
+/** One race between two. Returns by how many seconds car 0 won, negative when it lost. */
+export function raceOnce(setup: Setup, pair: [Driver, Driver], used?: number[]): number {
   // The gap at the line in metres, turned into seconds at racing pace.
-  return ahead(race, 0) / 20;
+  return ahead(hold(setup, pair, used), 0) / 20;
 }

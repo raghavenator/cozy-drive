@@ -39,6 +39,10 @@ export interface Racer {
   /** The lane it goes back to, and the one it is moving to. */
   home: number;
   lane: number;
+  /** The car it is trying to pass. */
+  target: Racer | null;
+  /** Seconds before it may change sides again because of traffic. */
+  settled: number;
 }
 
 /** The same car with the shared race engine and tyres. */
@@ -46,9 +50,9 @@ export function raceCar(config: VehicleConfig): VehicleConfig {
   return { ...config, engine: { ...config.engine, ...c.engine }, tyres: { ...config.tyres, allTerrain: c.allTerrain } };
 }
 
-/** Two cars on one trail: waiting for instructions, countdown, racing moves, bumping and who won. No drawing here. */
+/** Two to four cars on one trail: waiting for instructions, countdown, racing moves, bumping and who won. No drawing here. */
 export class Race {
-  readonly racers: readonly [Racer, Racer];
+  readonly racers: readonly Racer[];
   /** Seconds since the start, negative before it. Stands still until both cars are ready. */
   clock = -c.countdown;
   /** Stands at the start until this is cleared, so there is time to place bets. */
@@ -56,18 +60,15 @@ export class Race {
   /** Finished, in order. */
   readonly finished: Racer[] = [];
 
-  constructor(cars: [VehiclePhysics, VehiclePhysics]) {
-    const enter = (car: VehiclePhysics): Racer => {
-      const racer: Racer = {
-        car, input: new DriveInput(), driver: null, ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
-        pilot: new Autopilot(() => {}, c.speeds),
-      };
-      return racer;
-    };
-    this.racers = [enter(cars[0]), enter(cars[1])];
+  constructor(cars: VehiclePhysics[]) {
+    this.racers = cars.map((car) => ({
+      car, input: new DriveInput(), driver: null, ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
+      target: null, settled: 0, pilot: new Autopilot(() => {}, c.speeds),
+    }));
   }
 
-  start(terrain: Terrain, z = 0): void {
+  /** `grid` gives each car its place at the start: 0 and 1 in the front row, 2 and 3 behind them. */
+  start(terrain: Terrain, z = 0, grid = this.racers.map((_, i) => i)): void {
     this.clock = -c.countdown;
     this.held = false;
     this.finished.length = 0;
@@ -82,8 +83,11 @@ export class Race {
       racer.driver?.reset();
       racer.boosts = c.boosts;
       racer.boosting = racer.passing = racer.blocking = 0;
-      racer.home = racer.lane = pilot.lane = i ? -c.lane : c.lane;
-      car.placeAt(route.xAt(z) + Math.cos(yaw) * pilot.lane, z - Math.sin(yaw) * pilot.lane, yaw);
+      racer.target = null;
+      racer.settled = 0;
+      racer.home = racer.lane = pilot.lane = grid[i] % 2 ? -c.lane : c.lane;
+      const at = z - Math.floor(grid[i] / 2) * c.row;
+      car.placeAt(route.xAt(at) + Math.cos(yaw) * pilot.lane, at - Math.sin(yaw) * pilot.lane, yaw);
       pilot.goTo('landmark', car, terrain);
     });
   }
@@ -99,7 +103,9 @@ export class Race {
       car.step(dt, input);
       collide(car);
     }
-    bump(this.racers[0].car, this.racers[1].car);
+    this.racers.forEach(({ car }, i) => {
+      for (let j = i + 1; j < this.racers.length; j++) bump(car, this.racers[j].car);
+    });
     for (const racer of this.racers) {
       const { x, z } = racer.car.position;
       if (racer.time !== null || Math.hypot(terrain.goal.x - x, terrain.goal.z - z) > c.finish) continue;
@@ -128,13 +134,14 @@ export class Race {
 
   /** Try a racing move. Returns what the car says about it. */
   use(tactic: Tactic, racer: Racer, terrain: Terrain): string {
-    const ahead = this.lead(racer);
+    const passed = this.toPass(racer);
     const early = this.clock < 0;
     if (tactic === 'boost' && early && racer.boosting > 0) return "but I'm already set to boost";
     if (tactic === 'boost' && racer.boosts < 1) return 'but I have no boosts left';
-    if (tactic === 'overtake' && ahead > c.level) return "but I'm already in front";
-    if (tactic === 'overtake' && ahead < -c.passReach) return "but they're too far ahead to pass, so catch up first";
-    if (tactic === 'block' && ahead < -c.level) return 'but I can only block from in front';
+    if (tactic === 'overtake' && !passed) return "but I'm already in front";
+    if (tactic === 'overtake' && this.lead(racer, passed!) < -c.passReach) return "but they're too far ahead to pass, so catch up first";
+    const chaser = this.toBlock(racer);
+    if (tactic === 'block' && !chaser) return 'but I can only block from in front';
 
     const { car, pilot } = racer;
     if (pilot.mode !== 'driving' || pilot.destination !== 'landmark' || pilot.backwards) {
@@ -148,30 +155,67 @@ export class Race {
     }
     racer.passing = tactic === 'overtake' ? c.passFor : 0;
     racer.blocking = tactic === 'block' ? c.blockFor : 0;
-    if (tactic === 'block') return ahead > c.level ? 'blocking the way' : "blocking once I'm in front";
+    if (tactic === 'block') return this.lead(racer, chaser!) > c.level ? 'blocking the way' : "blocking once I'm in front";
     // Go for whichever side the other car leaves open.
-    const other = this.rivalOf(racer);
-    racer.lane = side(other.car, terrain) > 0 ? -c.lane : c.lane;
+    racer.target = passed;
+    racer.lane = side(passed!.car, terrain) > 0 ? -c.lane : c.lane;
     return 'going for the overtake';
   }
 
+  /** The car that matters most to this one: the one just ahead or, for the leader, the one just behind. */
   rivalOf(racer: Racer): Racer {
-    return this.racers[0] === racer ? this.racers[1] : this.racers[0];
+    return (this.nearest(racer, (lead) => lead < 0) ?? this.nearest(racer, () => true))!;
   }
 
-  /** Metres in front of the other car, negative when behind. */
-  private lead(racer: Racer): number {
-    return racer.car.position.z - this.rivalOf(racer).car.position.z;
+  /** Metres in front of another car, negative when behind. */
+  lead(racer: Racer, other: Racer): number {
+    return racer.car.position.z - other.car.position.z;
+  }
+
+  /** The closest car of those that fit. Cars that are home only count when nobody else is left. */
+  private nearest(racer: Racer, fits: (lead: number) => boolean): Racer | null {
+    let best: Racer | null = null;
+    const far = (other: Racer) => Math.abs(this.lead(racer, other)) + (other.time === null ? 0 : 1e6);
+    for (const other of this.racers) {
+      if (other !== racer && fits(this.lead(racer, other)) && (!best || far(other) < far(best))) best = other;
+    }
+    return best;
+  }
+
+  /** Whom an overtake would be about: the car just ahead, or else one alongside. */
+  private toPass(racer: Racer): Racer | null {
+    return this.nearest(racer, (lead) => lead < 0) ?? this.nearest(racer, (lead) => lead <= c.level);
+  }
+
+  /** Whom a block would be about: the car just behind, or else one alongside. */
+  private toBlock(racer: Racer): Racer | null {
+    return this.nearest(racer, (lead) => lead > 0) ?? this.nearest(racer, (lead) => lead >= -c.level);
+  }
+
+  /** Stuck behind another car with the other side free: move over. */
+  private avoidTraffic(racer: Racer, terrain: Terrain): void {
+    const inLane = (other: Racer, lane: number) => Math.abs(side(other.car, terrain) - lane) < c.lane;
+    const others = this.racers.filter((other) => other !== racer);
+    const stuck = others.some((other) => {
+      const gap = -this.lead(racer, other);
+      return gap > 0 && gap < c.traffic.ahead && inLane(other, racer.home) && other.car.forwardSpeed < racer.car.forwardSpeed + 0.5;
+    });
+    if (!stuck || others.some((other) => Math.abs(this.lead(racer, other)) < c.traffic.gap && inLane(other, -racer.home))) return;
+    racer.home = -racer.home;
+    racer.settled = c.traffic.stay;
   }
 
   private manoeuvre(racer: Racer, terrain: Terrain, dt: number): void {
     const { pilot } = racer;
     racer.boosting = Math.max(racer.boosting - dt, 0);
-    racer.passing = this.lead(racer) > c.passClear ? 0 : Math.max(racer.passing - dt, 0);
+    racer.settled = Math.max(racer.settled - dt, 0);
+    if (this.racers.length > 2 && !racer.settled && racer.passing <= 0 && racer.blocking <= 0) this.avoidTraffic(racer, terrain);
+    racer.passing = this.lead(racer, racer.target ?? this.rivalOf(racer)) > c.passClear ? 0 : Math.max(racer.passing - dt, 0);
     // Side by side there is nothing to block yet, and moving over would only ram the other car.
-    const inFront = this.lead(racer) > c.level;
-    racer.blocking = this.lead(racer) < -c.level ? 0 : Math.max(racer.blocking - (inFront ? dt : 0), 0);
-    if (racer.blocking > 0 && inFront) racer.lane = clamp(side(this.rivalOf(racer).car, terrain), -c.lane, c.lane);
+    const chaser = this.toBlock(racer);
+    const inFront = chaser !== null && this.lead(racer, chaser) > c.level;
+    racer.blocking = !chaser ? 0 : Math.max(racer.blocking - (inFront ? dt : 0), 0);
+    if (racer.blocking > 0 && inFront) racer.lane = clamp(side(chaser.car, terrain), -c.lane, c.lane);
     else if (racer.passing <= 0) racer.lane = racer.home;
     pilot.rush = (racer.boosting > 0 ? c.boostSpeed : 0) + (racer.passing > 0 ? c.passSpeed : 0);
     pilot.lane += clamp(racer.lane - pilot.lane, -c.laneChange * dt, c.laneChange * dt);
@@ -179,13 +223,18 @@ export class Race {
 
   /** The car further along the trail. */
   get leader(): Racer {
-    const [a, b] = this.racers;
-    return this.finished[0] ?? (b.car.position.z > a.car.position.z ? b : a);
+    return this.standings[0];
   }
 
-  /** Both cars are home, or the second has had long enough. */
+  /** From first to last: those that are home, then the rest by how far they are. */
+  get standings(): Racer[] {
+    const left = this.racers.filter(({ time }) => time === null).sort((a, b) => b.car.position.z - a.car.position.z);
+    return [...this.finished, ...left];
+  }
+
+  /** Everyone is home, or the rest have had long enough. */
   get over(): boolean {
     const first = this.finished[0];
-    return this.finished.length === 2 || (first !== undefined && this.clock - first.time! > c.graceTime);
+    return this.finished.length === this.racers.length || (first !== undefined && this.clock - first.time! > c.graceTime);
   }
 }

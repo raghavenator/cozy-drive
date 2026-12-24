@@ -10,24 +10,34 @@ const SURE = 0.98;
 export class Bets {
   bux = START_BUX;
   /** For each car: shares held, and BUX paid for them. */
-  readonly shares = [0, 0];
-  readonly paid = [0, 0];
-  readonly price = [0.5, 0.5];
+  readonly shares: number[];
+  readonly paid: number[];
+  readonly price: number[];
   /** The winning car, once the race is decided. */
   winner: number | null = null;
   /** Bets placed this race. */
   placed = 0;
+
+  constructor(cars = 2) {
+    this.shares = Array(cars).fill(0);
+    this.paid = Array(cars).fill(0);
+    this.price = Array(cars).fill(1 / cars);
+  }
 
   /** BUX won so far, or lost if below 0. */
   get won(): number {
     return this.bux - START_BUX;
   }
 
-  /** `first` is the first car's chance of winning. */
-  setChance(first: number): void {
+  /** Every car's chance of winning. Together they make 1. */
+  setChances(chances: number[]): void {
     if (this.winner !== null) return;
-    this.price[0] = Math.min(Math.max(first, 1 - SURE), SURE);
-    this.price[1] = 1 - this.price[0];
+    // Mixed with an even race, just enough that nobody drops below the least.
+    const least = 1 - SURE;
+    const low = Math.min(...chances);
+    const even = 1 / chances.length;
+    const mix = low < least ? (least - low) / (even - low) : 0;
+    chances.forEach((chance, car) => (this.price[car] = chance + (even - chance) * mix));
   }
 
   /** What a bet would pay if the car wins. */

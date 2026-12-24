@@ -9,22 +9,22 @@ import type { ModelBrain } from '../talk/ModelBrain';
 import { type CarHooks, obey } from '../talk/obey';
 import { vehicleTile } from '../ui/cardArt';
 import { JACKPOT } from '../ui/jackpot';
+import { onTap } from '../ui/onTap';
 import { TalkBox } from '../ui/TalkBox';
 import type { BetResult } from '../ui/Winnings';
-import { rivalOf, vehicles } from '../vehicle';
+import { lineup } from '../vehicle';
 import type { VehicleConfig } from '../vehicle/types';
-import type { VehicleModel } from '../vehicle/VehicleModel';
-import { VehicleModel as Model } from '../vehicle/VehicleModel';
+import { VehicleModel } from '../vehicle/VehicleModel';
 import { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Ground } from '../world/Ground';
 import { BetPanel } from './BetPanel';
 import driving from './driver.json';
 import { AiDriver } from './DriverBrain';
 import { DriverView } from './DriverView';
-import { chance } from './Odds';
+import { chances, snapshot } from './Odds';
 import odds from './odds.json';
 import { Race, raceCar, type Racer } from './Race';
-import { RaceStrip } from './RaceStrip';
+import { list, RaceStrip } from './RaceStrip';
 import trained from './rival.json';
 import { type Choice, Rival } from './RivalBrain';
 import { RivalView } from './RivalView';
@@ -42,24 +42,28 @@ const CALLS: Record<Exclude<Choice, 'wait'>, string> = { boost: 'Boosting!', ove
 
 const LEVELS = { you: '', easy: 'easy', hard: 'hard' };
 
-const HINTS = ['Go fast', 'Slow down a bit'];
+const HINTS = ['Go fast', 'Slow down a bit', 'Overtake them', 'Boost'];
 
-/** "AI race mode": two cars, two message boxes and one model that reads for both. */
+const PLACES = ['1st', '2nd', '3rd', '4th'];
+
+/** A car besides the player's own, with everything that is drawn for it. */
+interface Extra { car: VehiclePhysics; model: VehicleModel; spray: TyreSpray; tracks: TyreTracks }
+
+/** "AI race mode": two to four cars, a message box for each, and one model that reads for all of them. */
 export class RaceMode {
-  readonly race: Race;
-  private rival: VehicleConfig;
-  private readonly rivalCar: VehiclePhysics;
-  private rivalModel: VehicleModel;
-  private readonly spray = new TyreSpray();
-  private readonly tracks = new TyreTracks();
+  race: Race;
+  private extras: Extra[] = [];
   private readonly strip: RaceStrip;
   private readonly boxes: TalkBox[];
   private readonly heads: HTMLElement[] = [];
   private readonly row = document.createElement('div');
-  /** The car the camera stays with, or null to frame both. */
+  /** On small screens, with too many cars for every box: a button for each, and the box on show. */
+  private readonly tabs = document.createElement('nav');
+  private picked = 0;
+  /** The car the camera stays with, or null to frame them all. */
   private watching: number | null = null;
   /** Makes each car's moves, or null for a car the player commands. */
-  private minds: (Rival | null)[] = [null, null];
+  private minds: (Rival | null)[] = [null];
   private readonly thinking: RivalView[];
   private readonly wheels: DriverView[];
   private readonly bets: BetPanel;
@@ -71,15 +75,14 @@ export class RaceMode {
   private round = 0;
 
   constructor(parent: HTMLElement, private readonly brain: ModelBrain, private readonly hooks: RaceHooks) {
-    this.rival = vehicles[1];
-    this.rivalCar = new VehiclePhysics(this.rival, hooks.ground);
-    this.rivalModel = new Model(this.rival);
-    this.race = new Race([hooks.car, this.rivalCar]);
+    this.race = new Race([hooks.car]);
     this.strip = new RaceStrip(parent, () => this.nextView());
     this.bets = new BetPanel(parent, () => (this.race.held = false));
     this.row.className = 'race-boxes';
     parent.append(this.row);
-    this.boxes = ['the first car', 'the second car'].map((label, i) => {
+    this.row.append(this.tabs);
+    this.tabs.setAttribute('aria-label', 'Cars');
+    this.boxes = ['the first car', 'the second car', 'the third car', 'the fourth car'].map((label, i) => {
       const box = new TalkBox(this.row, (text) => void this.hear(i, text), label);
       const head = document.createElement('header');
       box.prepend(head);
@@ -101,36 +104,54 @@ export class RaceMode {
       root.before(view.root);
       return view;
     });
-    this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.minds[1 - i] ? i : 1 - i].focus()));
+    this.boxes.forEach((box, i) => (box.onTab = () => {
+      // On to the next car that listens.
+      const next = [...this.minds.keys()].map((_, k) => (i + 1 + k) % this.minds.length).find((k) => !this.minds[k])!;
+      this.pick(next);
+      this.boxes[next].focus();
+    }));
     brain.watch(() => this.showNote());
   }
 
-  /** Line both cars up. */
+  /** Line the cars up. */
   start(vehicle: VehicleConfig, z: number, headlights: boolean): void {
     const { car, scene, world } = this.hooks;
     this.round++;
-    const rival = rivalOf(vehicle);
-    if (rival !== this.rival) {
-      this.rival = rival;
-      this.rivalModel.dispose();
-      this.rivalModel = new Model(rival);
-    }
+    const cars = lineup(vehicle);
+    const many = cars.length > 2;
+    this.stopShowing();
+    for (const { model } of this.extras) model.dispose();
     car.config = raceCar(vehicle);
-    this.rivalCar.config = raceCar(rival);
-    this.rivalModel.setHeadlights(headlights);
-    scene.add(this.rivalModel.root, this.spray.points, this.tracks.mesh);
-    this.spray.clear();
-    this.tracks.clear();
+    this.extras = cars.slice(1).map((config, i) => {
+      const { spray, tracks, car: old } = this.extras[i] ?? {};
+      const extra = {
+        car: old ?? new VehiclePhysics(config, this.hooks.ground),
+        model: new VehicleModel(config, many ? 1 : 2), spray: spray ?? new TyreSpray(), tracks: tracks ?? new TyreTracks(),
+      };
+      extra.car.config = raceCar(config);
+      extra.model.setHeadlights(headlights);
+      extra.spray.clear();
+      extra.tracks.clear();
+      scene.add(extra.model.root, extra.spray.points, extra.tracks.mesh);
+      return extra;
+    });
+    this.race = new Race([car, ...this.extras.map((extra) => extra.car)]);
     const { terrain } = world();
     const { racers } = this.race;
-    const levels = [settings.own, settings.rival];
+    const levels = settings.racers.map(({ level }) => level);
     this.minds = levels.map((level) => (level === 'you' ? null : new Rival(trained[level], trained.typical[level])));
     racers.forEach((racer, i) => {
       racer.self = this.minds[i] !== null;
-      racer.driver = (i ? settings.rivalWheel : settings.ownWheel) === 'ai' ? new AiDriver(driving) : null;
+      racer.driver = settings.racers[i].wheel === 'ai' ? new AiDriver(driving) : null;
       this.wheels[i].start(racer.driver, racer.car.config.colors.body);
     });
-    this.race.start(terrain, z);
+    // Nobody gets the front row by right: with two rows, the places are drawn.
+    const grid = racers.map((_, i) => i);
+    if (many) grid.forEach((place, i) => {
+      const j = i + Math.floor(Math.random() * (grid.length - i));
+      [grid[i], grid[j]] = [grid[j], place];
+    });
+    this.race.start(terrain, z, grid);
     for (const { driver, car: it, pilot } of racers) driver?.glance(it, pilot, terrain);
     levels.forEach((level, i) => {
       const mind = this.minds[i];
@@ -142,6 +163,10 @@ export class RaceMode {
       this.thinking[i].show(mind.look(this.race, racers[i], terrain), true);
     });
     this.row.classList.toggle('duel', this.duel);
+    this.row.classList.toggle('many', many);
+    this.boxes.forEach((box, i) => box.setUsed(i < racers.length));
+    this.showTabs();
+    this.watching = this.watching !== null && this.watching < racers.length ? this.watching : null;
     this.betting = settings.bets;
     // Nobody has to say anything to two rivals, so give the player time to bet.
     this.race.held = this.duel && this.betting;
@@ -149,26 +174,50 @@ export class RaceMode {
     this.bets.start(racers.map(({ car: { config } }) => config));
     this.showNote();
     this.hooks.model().update(car, 1, 0);
-    this.rivalModel.update(this.rivalCar, 1, 0);
+    for (const extra of this.extras) extra.model.update(extra.car, 1, 0);
     this.strip.start(this.race);
     this.showWatching();
-    this.heads.forEach((head, i) => (head.innerHTML = `${vehicleTile(racers[i].car.config)}<span></span>`));
+    racers.forEach((racer, i) => (this.heads[i].innerHTML = `${vehicleTile(racer.car.config)}<span></span>`));
     for (const racer of this.race.racers) this.say(racer, `${racer.car.config.name} here. How should I race?`);
     racers.forEach((racer, i) => {
       const { name } = racer.car.config;
       if (!this.minds[i]) return;
       if (this.duel) this.say(racer, `${name} here, the ${levels[i]} rival.`);
-      else this.say(racer, `${name} here. ${levels[i] === 'hard' ? 'I race flat out, so ask your car to go faster!' : 'I make my own moves. Ready when you are!'}`);
+      else this.say(racer, `${name} here. ${levels[i] === 'hard' ? (many ? 'I race flat out!' : 'I race flat out, so ask your car to go faster!') : 'I make my own moves. Ready when you are!'}`);
     });
-    for (const box of this.boxes) box.offer(START_EXAMPLES, START_EXAMPLES.length, true);
+    for (const box of this.boxes) box.offer(START_EXAMPLES, START_EXAMPLES.length, !many);
   }
 
-  /** Take the second car away again. */
+  /** Take the other cars away again. */
   stop(): void {
     this.round++;
-    this.rivalModel.root.removeFromParent();
-    this.spray.points.removeFromParent();
-    this.tracks.mesh.removeFromParent();
+    this.stopShowing();
+  }
+
+  private stopShowing(): void {
+    for (const { model, spray, tracks } of this.extras) {
+      for (const thing of [model.root, spray.points, tracks.mesh]) thing.removeFromParent();
+    }
+  }
+
+  /** The buttons that switch between cars, for screens with room for one box. */
+  private showTabs(): void {
+    this.tabs.replaceChildren(...this.race.racers.map(({ car }, i) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.setAttribute('aria-label', car.config.name);
+      tab.innerHTML = `${vehicleTile(car.config)}<small></small>`;
+      tab.addEventListener('mousedown', (e) => e.preventDefault());
+      onTap(tab, () => this.pick(i));
+      return tab;
+    }));
+    this.pick(Math.max(this.minds.indexOf(null), 0));
+  }
+
+  private pick(car: number): void {
+    this.picked = car;
+    [...this.tabs.children].forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === car)));
+    this.boxes.forEach((box, i) => box.setPicked(i === car));
   }
 
   step(dt: number): void {
@@ -186,23 +235,30 @@ export class RaceMode {
 
   /** Bring everything the player sees up to date. */
   draw(alpha: number, dt: number, moving: boolean, time: number, pixelHeight: number, light: number): void {
-    if (moving) {
-      this.rivalModel.update(this.rivalCar, alpha, dt);
-      this.tracks.update(this.rivalCar, time);
+    for (const { car, model, spray, tracks } of this.extras) {
+      if (moving) {
+        model.update(car, alpha, dt);
+        tracks.update(car, time);
+      }
+      spray.update(car, moving ? dt : 0, pixelHeight, light);
     }
-    this.spray.update(this.rivalCar, moving ? dt : 0, pixelHeight, light);
-    this.strip.update(this.race, this.hooks.world().terrain.goal.z, this.bottom);
+    this.strip.update(this.race, this.hooks.world().terrain.goal.z, this.bottom, this.side);
     if (this.betting) this.showOdds();
     for (const view of this.wheels) view.draw();
-    const { leader, clock } = this.race;
+    const { standings, clock } = this.race;
     this.race.racers.forEach((racer, i) => {
       const { car, time: done } = racer;
-      const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : racer === leader ? '1st' : '2nd';
+      const place = done !== null ? `finished in ${done.toFixed(1)} s` : clock < 0 ? '' : PLACES[standings.indexOf(racer)];
       const speed = clock < 0 ? (racer.ready ? 'ready' : 'waiting for you') : `${Math.round(Math.abs(car.forwardSpeed) * 3.6)} km/h`;
+      // Narrow boxes have no room for the speed as well.
+      const pace = done === null && (clock < 0 || this.race.racers.length < 3) ? speed : '';
       const boosts = racer.boosts === 1 ? '1 boost' : `${racer.boosts || 'no'} boosts`;
-      const text = [car.config.name, this.duel && done === null ? LEVELS[i ? settings.rival : settings.own] : '', place, done === null ? speed : '', done === null ? boosts : ''].filter(Boolean).join(' · ');
+      const text = [car.config.name, this.duel && done === null ? LEVELS[settings.racers[i].level] : '', place, pace, done === null ? boosts : ''].filter(Boolean).join(' · ');
       const head = this.heads[i].lastElementChild!;
       if (head.textContent !== text) head.textContent = text;
+      const tab = this.tabs.children[i].lastElementChild!;
+      const short = clock < 0 ? (racer.ready ? 'ready' : 'waiting') : PLACES[standings.indexOf(racer)];
+      if (tab.textContent !== short) tab.textContent = short;
     });
   }
 
@@ -218,12 +274,12 @@ export class RaceMode {
     this.nextOdds = now + 250;
     const { terrain } = this.hooks.world();
     const at = race.clock < 0 ? null : race.leader.car.position.z / terrain.goal.z;
-    this.bets.update(chance(odds, race, [settings.own, settings.rival], terrain), race.held, at);
+    this.bets.update(chances(odds, snapshot(race, settings.racers.map(({ level }) => level), terrain)), race.held, at);
   }
 
-  /** Both cars, then each car on its own. */
+  /** All the cars, then each on its own. */
   nextView(): void {
-    this.watching = this.watching === null ? 0 : this.watching === 0 ? 1 : null;
+    this.watching = this.watching === null ? 0 : this.watching + 1 < this.race.racers.length ? this.watching + 1 : null;
     this.showWatching();
   }
 
@@ -231,26 +287,30 @@ export class RaceMode {
     this.strip.setWatching(this.watching === null ? null : this.race.racers[this.watching].car.config.name);
   }
 
-  /** The car to follow first, and the direction of the trail there. `solo` keeps the camera on that car alone. */
-  get view(): { cars: [Object3D, Object3D]; yaw: number; solo: boolean } {
-    const own = this.hooks.model().root;
-    const other = this.rivalModel.root;
-    const rivalFirst = this.watching === null ? this.race.leader.car === this.rivalCar : this.watching === 1;
-    const [first, second] = rivalFirst ? [other, own] : [own, other];
-    const { route } = this.hooks.world().terrain;
-    const { z } = first.position;
-    return { cars: [first, second], solo: this.watching !== null, yaw: Math.atan2(route.xAt(z + 18) - route.xAt(z - 14), 32) };
+  private model(i: number): VehicleModel {
+    return i ? this.extras[i - 1].model : this.hooks.model();
   }
 
-  /** Winner's name, both times, and how the bets went. */
+  /** The car to follow first, and the direction of the trail there. `solo` keeps the camera on that car alone. */
+  get view(): { cars: Object3D[]; yaw: number; solo: boolean } {
+    const { racers, leader } = this.race;
+    const cars = racers.map((_, i) => this.model(i).root);
+    const [first] = cars.splice(this.watching ?? racers.indexOf(leader), 1);
+    const { route } = this.hooks.world().terrain;
+    const { z } = first.position;
+    return { cars: [first, ...cars], solo: this.watching !== null, yaw: Math.atan2(route.xAt(z + 18) - route.xAt(z - 14), 32) };
+  }
+
+  /** Winner's name, how far behind the others were, and how the bets went. */
   get result(): [winner: string, details: string, bets: BetResult | null] {
-    const [first, second] = this.race.finished;
-    const other = this.race.racers.find((r) => r !== first)!;
+    const [first, ...others] = this.race.standings;
     const { goal } = this.hooks.world().terrain;
-    const left = Math.max(goal.z - other.car.position.z, 0);
-    const behind = second
-      ? `${second.car.config.name} came in ${(second.time! - first.time!).toFixed(1)} s later.`
-      : `${other.car.config.name} still had ${Math.round(left / 10) * 10} m to go.`;
+    const left = ({ car }: Racer) => `${Math.round(Math.max(goal.z - car.position.z, 0) / 10) * 10} m to go`;
+    const after = ({ time }: Racer) => `${(time! - first.time!).toFixed(1)} s`;
+    const [second] = others;
+    const behind = others.length > 1
+      ? `Then came ${list(others.map((racer) => `${racer.car.config.name} (${racer.time === null ? left(racer) : `+${after(racer)}`})`))}.`
+      : second.time === null ? `${second.car.config.name} still had ${left(second)}.` : `${second.car.config.name} came in ${after(second)} later.`;
     if (this.betting) this.showOdds();
     return [first.car.config.name, `Finished in ${first.time!.toFixed(1)} s. ${behind}`, this.betting ? this.bets.outcome : null];
   }
@@ -261,19 +321,33 @@ export class RaceMode {
     this.row.classList.toggle('shown', visible);
     this.strip.setVisible(visible);
     this.bets.setVisible(visible && this.betting);
-    for (const box of this.boxes) box.setVisible(visible);
+    this.boxes.forEach((box, i) => box.setVisible(visible && i < this.race.racers.length));
+    const small = document.body.classList.contains('touch') || window.innerWidth < 960;
+    const tabbed = small && this.race.racers.length > 2;
+    this.row.classList.toggle('tabbed', tabbed);
+    this.row.classList.toggle('beside', tabbed && window.innerHeight <= 500);
   }
 
   setHeadlights(on: boolean): void {
-    this.rivalModel.setHeadlights(on);
+    for (const { model } of this.extras) model.setHeadlights(on);
+  }
+
+  /** Pixels covered from the left on a phone held sideways, where the cars are beside the one box instead of below it. */
+  get side(): number {
+    return this.beside ? this.row.getBoundingClientRect().right : 0;
+  }
+
+  private get beside(): boolean {
+    return this.row.classList.contains('beside') && this.row.classList.contains('shown');
   }
 
   get bottom(): number {
+    if (this.beside) return this.tabs.getBoundingClientRect().bottom;
     return Math.max(...this.boxes.map((box) => box.bottom));
   }
 
   get top(): number {
-    return Math.min(...this.boxes.map((box) => box.top));
+    return this.row.getBoundingClientRect().top;
   }
 
   /** Pixels the bets take from the bottom of a phone's screen. */
@@ -281,17 +355,17 @@ export class RaceMode {
     return this.bets.height;
   }
 
-  /** Two rivals, and the player just watches. */
+  /** Only rivals, and the player just watches. */
   private get duel(): boolean {
     return this.minds.every((mind) => mind !== null);
   }
 
-  /** Both networks are on show, which fills the bottom of a computer's screen. */
+  /** The boxes fill the bottom of a computer's screen: both networks are on show, or there are more than two cars. */
   get wideOpen(): boolean {
-    return this.duel && settings.thoughts;
+    return this.race.racers.length > 2 || (this.duel && settings.thoughts);
   }
 
-  /** One download serves both cars, so one box is enough to report it. */
+  /** One download serves every car, so one box is enough to report it. */
   private showNote(): void {
     const reader = this.minds.indexOf(null);
     this.boxes.forEach((box, i) => box.note(i === reader ? this.brain.note : ''));
@@ -299,20 +373,25 @@ export class RaceMode {
 
   focus(): void {
     if (this.duel || this.boxes.some((box) => box.focused)) return;
-    this.boxes[this.minds.indexOf(null)].focus();
+    const next = this.minds[this.picked] ? this.minds.indexOf(null) : this.picked;
+    this.pick(next);
+    this.boxes[next].focus();
   }
 
   private say(racer: Racer, text: string, heard = '', understood: string[] = []): void {
     this.boxes[this.race.racers.indexOf(racer)].say(text, heard, understood);
   }
 
-  /** Before the start: check that the car knows how to race, and get going once both do. */
+  /** Before the start: check that the car knows how to race, and get going once they all do. */
   private prepare(racer: Racer, command: Command, reply: string): string {
     if (!this.race.prepare(racer, command, this.hooks.world().terrain)) return "That won't get me to the finish. How should I race?";
     if (!racer.ready) return `${reply} And how should I race?`;
+    // The box of the next car that has to be told, once its lights are done.
+    const next = this.race.racers.findIndex((other) => !other.ready);
+    const { round } = this;
+    if (next >= 0) setTimeout(() => round === this.round && !this.boxes.some((box) => box.focused) && this.pick(next), JACKPOT);
     if (!this.race.waiting) {
       // Let the lights round a tapped suggestion finish first. The countdown leaves time for that.
-      const { round } = this;
       setTimeout(() => {
         if (round === this.round) for (const box of this.boxes) box.offer(RACE_EXAMPLES);
       }, JACKPOT);
@@ -338,7 +417,7 @@ export class RaceMode {
       this.say(racer, 'I\'ve already finished!', text, summarise(command));
       return;
     }
-    const model = i ? this.rivalModel : this.hooks.model();
+    const model = this.model(i);
     const reply = obey(command, racer.pilot, {
       ...this.hooks, car: racer.car, setHeadlights: (on) => model.setHeadlights(on), nextCamera: () => {
         this.nextView();

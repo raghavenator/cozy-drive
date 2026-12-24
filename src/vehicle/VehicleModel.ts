@@ -25,7 +25,8 @@ export class VehicleModel {
   private readonly extraTilt = new Quaternion();
   private lightsOn = false;
 
-  constructor(private readonly config: VehicleConfig) {
+  /** `beams` is how many lights shine on the road: a real one per lamp, or one down the middle, which costs half as much to draw. */
+  constructor(private readonly config: VehicleConfig, private readonly beams: 1 | 2 = 2) {
     const c = config.colors;
     const mat = (color: string, roughness: number, metalness = 0) =>
       new MeshStandardMaterial({ color, roughness, metalness });
@@ -184,8 +185,9 @@ export class VehicleModel {
       this.add(lens, head, side * h.x, h.y, front + 0.045);
       this.add(new RoundedBoxGeometry(t.width, t.height, 0.06, 2, 0.025), tail, side * t.x, t.y, rear - 0.035);
       this.add(new RoundedBoxGeometry(t.width * 0.8, 0.05, 0.06, 2, 0.02), reverse, side * t.x, t.y - t.height / 2 - 0.05, rear - 0.03);
-
-      const light = new SpotLight('#ffe4b5', 0, 110, 0.46, 1, 0.85);
+    }
+    for (const side of this.beams === 2 ? [1, -1] : [0]) {
+      const light = new SpotLight('#ffe4b5', 0, 110, side ? 0.46 : 0.56, 1, 0.85);
       light.position.set(side * h.x, h.y, front + 0.12);
       light.target.position.set(side * (h.x + 1.2), 0.1, front + 22);
       this.body.add(light, light.target);
