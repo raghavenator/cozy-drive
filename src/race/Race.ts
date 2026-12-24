@@ -7,6 +7,7 @@ import type { VehicleConfig } from '../vehicle/types';
 import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Terrain } from '../world/Terrain';
 import { bump } from './bump';
+import type { AiDriver } from './DriverBrain';
 
 /** Metres to the left of the trail's middle. */
 function side(car: VehiclePhysics, terrain: Terrain): number {
@@ -22,6 +23,8 @@ export interface Racer {
   readonly car: VehiclePhysics;
   readonly input: DriveInput;
   readonly pilot: Autopilot;
+  /** Steers and works the pedals in place of the pilot, which still takes the orders. */
+  driver: AiDriver | null;
   /** It has been told how to race. */
   ready: boolean;
   /** It decides for itself, so nobody has to tell it anything. */
@@ -56,7 +59,7 @@ export class Race {
   constructor(cars: [VehiclePhysics, VehiclePhysics]) {
     const enter = (car: VehiclePhysics): Racer => {
       const racer: Racer = {
-        car, input: new DriveInput(), ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
+        car, input: new DriveInput(), driver: null, ready: false, self: false, time: null, boosts: 0, boosting: 0, passing: 0, blocking: 0, home: 0, lane: 0,
         pilot: new Autopilot(() => {}, c.speeds),
       };
       return racer;
@@ -76,6 +79,7 @@ export class Race {
       racer.time = null;
       input.clear();
       pilot.reset(terrain);
+      racer.driver?.reset();
       racer.boosts = c.boosts;
       racer.boosting = racer.passing = racer.blocking = 0;
       racer.home = racer.lane = pilot.lane = i ? -c.lane : c.lane;
@@ -87,10 +91,10 @@ export class Race {
   step(dt: number, terrain: Terrain, collide: (car: VehiclePhysics) => void): void {
     if (!this.waiting) this.clock += dt;
     for (const racer of this.racers) {
-      const { car, input, pilot } = racer;
+      const { car, input, pilot, driver } = racer;
       if (car.flippedTime > 1.5) car.resetUpright();
       if (this.clock >= 0) this.manoeuvre(racer, terrain, dt);
-      input.update(this.clock < 0 ? WAITING : pilot.keys(car, terrain, dt), car.forwardSpeed, dt);
+      input.update(this.clock < 0 ? WAITING : driver?.drive(car, pilot, terrain, dt) ?? pilot.keys(car, terrain, dt), car.forwardSpeed, dt);
       if (this.clock >= 0 && racer.boosting > 0 && car.groundedWheels > 2) car.velocity.addScaledVector(car.forward, c.boostPush * dt);
       car.step(dt, input);
       collide(car);

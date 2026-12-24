@@ -1,7 +1,7 @@
 # The AI driver
 
-In the game, the AI picks the racing moves and an ordinary hand-written autopilot does the driving. This is a small network
-that does the driving itself: steering and pedal, 20 times a second. **It is an experiment and not in the game yet.**
+In an AI race, one small network picks the racing moves. The driving is done by an ordinary hand-written autopilot, or by this
+second network: steering and pedal, 20 times a second. You choose for each car in the race menu.
 
 It copies the autopilot, which is called imitation learning. The network has 1,666 numbers.
 
@@ -67,7 +67,7 @@ Now it practised in real races, by the game's rules: two cars, bumps, changing l
 stand-in players. Some drives were alone, at any speed from 4 to 26 m/s. Three runs started from nothing and three from the step 2 driver, with
 about 255,000 moments each. All six ended up about equally good, so the head start did not matter.
 
-The one kept in `driver.json`, next to the autopilot on the same drives:
+The one kept in `src/race/driver.json`, next to the autopilot on the same drives:
 
 | Alone, three lanes and speeds of 10, 18 and 26 m/s | AI driver | Autopilot |
 |---|---|---|
@@ -92,6 +92,13 @@ is small differences along the way that have not been pinned down. Copying mista
 
 Races on one trail are close to repeats of each other, so 60 out of 64 on the coast says less than it seems to.
 
+## In the game
+
+`AiDriver` in `src/race/DriverBrain.ts` sits at the wheel. The autopilot takes over for five seconds if the car stands still for a
+second or is more than 20 metres from the trail, and for anything the network never learned: turning, drifting, reversing or
+stopping. The driving view (`DriverView.ts`) shows the seven points of road it is given, its steering wheel and its pedals,
+and says when the autopilot is helping.
+
 ## What this does not show
 
 - It copies its teacher, and its extra wins were not something it was taught or rewarded for.
@@ -107,5 +114,5 @@ node training/models/driver-train.mjs learn
 node training/models/driver-train.mjs exam
 ```
 
-Each takes a minute or so on a 16-thread PC, because runs and tests happen side by side. `brain.ts` is the network and what it
-sees, `track.ts` the practice drive, and `train.ts` the learning and the exam.
+Each takes a minute or so on a 16-thread PC, because runs and tests happen side by side. `src/race/DriverBrain.ts` is the network and
+what it sees, `track.ts` the practice drive, and `train.ts` the learning and the exam.

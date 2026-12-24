@@ -826,6 +826,10 @@ body {
   margin-top: 5px;
 }
 
+.racer .wheels {
+  grid-template-columns: 1fr 1fr;
+}
+
 .racer button {
   min-width: 0;
   padding: 7px 2px;
@@ -2209,6 +2213,119 @@ body:not(.touch) .touch-only {
   .jackpot rect + rect {
     stroke-dashoffset: 11;
   }
+}
+
+/* ---------- The AI driver at work ---------- */
+
+.driving {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 4px 0;
+}
+
+.driving.shown {
+  display: flex;
+}
+
+/* Hidden together with a rival's thoughts. */
+.talk.quiet .driving:has(+ .thinking.closed) {
+  display: none;
+}
+
+.driving canvas {
+  flex: none;
+  width: 232px;
+  height: 74px;
+}
+
+.driving p {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.driving b {
+  display: block;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.driving small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.driving.helped b {
+  color: #ffd98a;
+}
+
+.touch .driving canvas {
+  width: 163px;
+  height: 52px;
+}
+
+/* In a rival's box it stands beside the big words, so the box hardly grows. */
+.talk.quiet .driving {
+  position: absolute;
+  top: 45px;
+  right: 14px;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+}
+
+.talk.quiet .driving canvas {
+  width: 172px;
+  height: 55px;
+}
+
+.talk.quiet .driving b {
+  font-size: 13px;
+}
+
+.talk.quiet .driving small {
+  display: none;
+}
+
+.talk.quiet .driving.shown + .thinking .decision,
+.talk.quiet .driving.shown + .thinking .why {
+  padding-right: 186px;
+}
+
+/* Always two lines, so the drawing below keeps still. */
+.talk.quiet .driving.shown + .thinking .why {
+  min-height: 2.6em;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.touch .driving small {
+  display: none;
+}
+
+/* Smaller, below the Hide button. */
+.touch .talk.quiet .driving {
+  top: 67px;
+}
+
+.touch .talk.quiet .driving canvas {
+  width: 132px;
+  height: 42px;
+}
+
+.touch .talk.quiet .driving b {
+  display: none;
+}
+
+.touch .talk.quiet .driving.shown + .thinking .decision {
+  padding-right: 60px;
+}
+
+.touch .talk.quiet .driving.shown + .thinking .why {
+  min-height: 3.9em;
+  padding-right: 142px;
+  font-size: 14px;
 }
 
 /* ---------- What the rival is thinking ---------- */

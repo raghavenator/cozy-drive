@@ -1,6 +1,9 @@
 import type { QualityId } from '../config/quality';
 
+/** Who picks a car's moves in a race. */
 export type RaceDriver = 'you' | 'easy' | 'hard';
+/** Who steers it: ordinary code, or the network that learned to drive. */
+export type Wheel = 'autopilot' | 'ai';
 
 export interface Settings {
   quality: QualityId;
@@ -19,9 +22,11 @@ export interface Settings {
   talk: boolean;
   /** Two cars, each driven by typed commands. Never on together with `talk`. */
   race: boolean;
-  /** Who drives each car in a race: the player, or a rival that decides for itself. `own` is the player's chosen car. */
+  /** Who picks each car's moves in a race: the player, or a rival that decides for itself. `own` is the player's chosen car. */
   own: RaceDriver;
   rival: RaceDriver;
+  ownWheel: Wheel;
+  rivalWheel: Wheel;
   /** Show what the rival is thinking. */
   thoughts: boolean;
   /** Show who is likely to win an AI race, and bet play money on it. */
@@ -41,7 +46,7 @@ const KEY = 'cozy-drive-settings';
 
 const defaults: Settings = {
   quality: 'medium', master: 0.8, music: 0.6, effects: 0.6, ambience: 0.6, muted: false, miniature: false,
-  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', thoughts: true, bets: true, bestWin: 0, stickRight: false, environment: '', vehicle: '', rivalVehicle: '',
+  dayNight: false, rain: false, talk: false, race: false, own: 'you', rival: 'easy', ownWheel: 'autopilot', rivalWheel: 'autopilot', thoughts: true, bets: true, bestWin: 0, stickRight: false, environment: '', vehicle: '', rivalVehicle: '',
 };
 
 /** Player choices, remembered between visits. */

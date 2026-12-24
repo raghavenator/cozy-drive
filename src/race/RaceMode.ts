@@ -18,6 +18,9 @@ import { VehicleModel as Model } from '../vehicle/VehicleModel';
 import { VehiclePhysics } from '../vehicle/VehiclePhysics';
 import type { Ground } from '../world/Ground';
 import { BetPanel } from './BetPanel';
+import driving from './driver.json';
+import { AiDriver } from './DriverBrain';
+import { DriverView } from './DriverView';
 import { chance } from './Odds';
 import odds from './odds.json';
 import { Race, raceCar, type Racer } from './Race';
@@ -58,6 +61,7 @@ export class RaceMode {
   /** Makes each car's moves, or null for a car the player commands. */
   private minds: (Rival | null)[] = [null, null];
   private readonly thinking: RivalView[];
+  private readonly wheels: DriverView[];
   private readonly bets: BetPanel;
   /** Betting is on for this race. */
   private betting = false;
@@ -92,6 +96,11 @@ export class RaceMode {
       box.append(view.root);
       return view;
     });
+    this.wheels = this.thinking.map(({ root }) => {
+      const view = new DriverView();
+      root.before(view.root);
+      return view;
+    });
     this.boxes.forEach((box, i) => (box.onTab = () => this.boxes[this.minds[1 - i] ? i : 1 - i].focus()));
     brain.watch(() => this.showNote());
   }
@@ -116,8 +125,13 @@ export class RaceMode {
     const { racers } = this.race;
     const levels = [settings.own, settings.rival];
     this.minds = levels.map((level) => (level === 'you' ? null : new Rival(trained[level], trained.typical[level])));
-    racers.forEach((racer, i) => (racer.self = this.minds[i] !== null));
+    racers.forEach((racer, i) => {
+      racer.self = this.minds[i] !== null;
+      racer.driver = (i ? settings.rivalWheel : settings.ownWheel) === 'ai' ? new AiDriver(driving) : null;
+      this.wheels[i].start(racer.driver, racer.car.config.colors.body);
+    });
     this.race.start(terrain, z);
+    for (const { driver, car: it, pilot } of racers) driver?.glance(it, pilot, terrain);
     levels.forEach((level, i) => {
       const mind = this.minds[i];
       this.boxes[i].setListening(!mind);
@@ -179,6 +193,7 @@ export class RaceMode {
     this.spray.update(this.rivalCar, moving ? dt : 0, pixelHeight, light);
     this.strip.update(this.race, this.hooks.world().terrain.goal.z, this.bottom);
     if (this.betting) this.showOdds();
+    for (const view of this.wheels) view.draw();
     const { leader, clock } = this.race;
     this.race.racers.forEach((racer, i) => {
       const { car, time: done } = racer;

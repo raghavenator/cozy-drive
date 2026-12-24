@@ -6,6 +6,8 @@ import { raceConfig } from '../src/config/race';
 import { settings } from '../src/core/settings';
 import { environments } from '../src/environments';
 import { bump } from '../src/race/bump';
+import driving from '../src/race/driver.json';
+import { AiDriver, WEIGHTS as DRIVING } from '../src/race/DriverBrain';
 import { Race, raceCar } from '../src/race/Race';
 import rivals from '../src/race/rival.json';
 import { decide, ponder, Rival, WEIGHTS } from '../src/race/RivalBrain';
@@ -270,5 +272,60 @@ describe('choosing cars', () => {
       expect(rival.colors.body).not.toBe(own.colors.body);
       expect(rivalOf(own)).toBe(rival);
     }
+  });
+});
+
+describe('the AI driver', () => {
+  const setUp = (trail: number) => {
+    const env = environments[trail];
+    const terrain = new Terrain(env, env.trail.seed);
+    if (terrain.climb) terrain.climb.cleared = true;
+    const cars = [0, 1].map((i) => new VehiclePhysics(raceCar(vehicles[i]), terrain.ground));
+    const race = new Race([cars[0], cars[1]]);
+    race.racers[0].driver = new AiDriver(driving);
+    race.start(terrain);
+    race.clock = 0;
+    for (const { pilot } of race.racers) pilot.cruise = 24;
+    const step = () => race.step(DT, terrain, (car) => {
+      const edge = terrain.edgeSolid(car.position.x, car.position.z);
+      if (edge) car.pushFrom(edge.x, edge.z, edge.radius);
+    });
+    return { terrain, race, step, me: race.racers[0], driver: race.racers[0].driver };
+  };
+
+  it('has as many numbers as its network needs', () => expect(driving.length).toBe(DRIVING));
+
+  it.each(environments.map((env, i) => [env.id, i] as const))('drives %s by itself, close to the autopilot', (_, trail) => {
+    const { race, step, driver } = setUp(trail);
+    let helped = 0;
+    while (race.finished.length < 2 && race.clock < 300) {
+      step();
+      if (driver.helped) helped++;
+    }
+    expect(race.finished.length).toBe(2);
+    expect(helped).toBe(0);
+    expect(Math.abs(race.racers[0].time! - race.racers[1].time!)).toBeLessThan(6);
+  });
+
+  it('gets help from the autopilot when it is lost, then carries on', () => {
+    const { terrain, race, step, me, driver } = setUp(4);
+    me.car.placeAt(terrain.route.xAt(300) + 30, 300, 2);
+    step();
+    expect(driver.helped).toBe(true);
+    for (let t = 0; t < 25; t += DT) step();
+    expect(driver.helped).toBe(false);
+    expect(terrain.trailDistance(me.car.position.x, me.car.position.z)).toBeLessThan(5);
+    expect(race.finished).not.toContain(me);
+  });
+
+  it('leaves turns and drifts to the autopilot', () => {
+    const { terrain, step, me, driver } = setUp(4);
+    for (let t = 0; t < 8; t += DT) step();
+    expect(driver.helped).toBe(false);
+    me.pilot.perform('driftLeft', me.car, terrain);
+    step();
+    expect(driver.helped).toBe(true);
+    for (let t = 0; t < 14; t += DT) step();
+    expect(driver.helped).toBe(false);
   });
 });

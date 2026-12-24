@@ -1,11 +1,13 @@
 /** The AI driver: what it sees of the road, and the small network that turns that into steering and pedal. */
-import { raceConfig } from '../../src/config/race';
-import { clamp } from '../../src/core/math';
-import type { VehiclePhysics } from '../../src/vehicle/VehiclePhysics';
-import type { Terrain } from '../../src/world/Terrain';
+import { raceConfig } from '../config/race';
+import { clamp } from '../core/math';
+import type { Autopilot } from '../talk/Autopilot';
+import type { DriveKeys } from '../vehicle/DriveInput';
+import type { VehiclePhysics } from '../vehicle/VehiclePhysics';
+import type { Terrain } from '../world/Terrain';
 
 /** Metres ahead at which it sees where the trail goes. */
-const LOOKS = [6, 12, 18, 25, 35, 50, 70];
+export const LOOKS = [6, 12, 18, 25, 35, 50, 70];
 
 /** What it was asked to do. The game's autopilot has these too. */
 export interface Orders {
@@ -63,4 +65,53 @@ export function run(weights: ArrayLike<number>, seen: ArrayLike<number>, nodes: 
     }
   }
   return nodes[LAYERS.length - 1];
+}
+
+/** Seconds standing still, or metres from the trail, before the autopilot steps in, and seconds it then stays. */
+const STUCK = 1;
+const LOST = 20;
+const HELP = 5;
+
+/** Sits at the wheel of one car. It hands over to the autopilot for anything it never learned, or when it gets into trouble. */
+export class AiDriver {
+  /** The network's answer for this moment, and what it saw. For showing. */
+  seen: number[] = [];
+  readonly keys: DriveKeys = { steer: 0, pedal: 0, handbrake: 0 };
+  /** The autopilot is driving right now. */
+  helped = false;
+  private readonly nodes = createNodes();
+  private step = 0;
+  private still = 0;
+  private help = 0;
+
+  constructor(private readonly weights: ArrayLike<number>) {}
+
+  reset(): void {
+    this.step = this.still = this.help = 0;
+    this.helped = false;
+    this.seen = [];
+    this.keys.steer = this.keys.pedal = 0;
+  }
+
+  /** Look at the road without doing anything. */
+  glance(car: VehiclePhysics, pilot: Autopilot, terrain: Terrain): void {
+    this.seen = look(car, terrain, pilot);
+  }
+
+  drive(car: VehiclePhysics, pilot: Autopilot, terrain: Terrain, dt: number): DriveKeys {
+    this.still = Math.abs(car.forwardSpeed) < 0.7 ? this.still + dt : 0;
+    this.help = Math.max(this.help - dt, 0);
+    if (!this.help && (this.still > STUCK || terrain.trailDistance(car.position.x, car.position.z) > LOST)) this.help = HELP;
+    this.helped = this.help > 0 || !pilot.following;
+    if (this.helped) {
+      // Decide afresh the moment it is back at the wheel.
+      this.step = 0;
+      return pilot.keys(car, terrain, dt);
+    }
+    if (this.step++ % HOLD === 0) {
+      this.glance(car, pilot, terrain);
+      [this.keys.steer, this.keys.pedal] = run(this.weights, this.seen, this.nodes);
+    }
+    return this.keys;
+  }
 }

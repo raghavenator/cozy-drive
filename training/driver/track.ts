@@ -8,7 +8,7 @@ import { DriveInput, type DriveKeys } from '../../src/vehicle/DriveInput';
 import { VehiclePhysics } from '../../src/vehicle/VehiclePhysics';
 import type { Terrain } from '../../src/world/Terrain';
 import { type Driver as Tactics, DT, randomFrom, trail } from '../rival/practice';
-import { createNodes, HOLD, look, type Orders, run } from './brain';
+import { createNodes, HOLD, look, type Orders, run } from '../../src/race/DriverBrain';
 
 export type Hands = (car: VehiclePhysics, terrain: Terrain, orders: Orders) => DriveKeys;
 export type Watch = Hands extends (...all: infer A) => unknown ? (...all: A) => void : never;

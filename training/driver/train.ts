@@ -4,7 +4,7 @@
  *
  *   npx rolldown training/driver/train.ts --platform node -f esm -o training/models/driver-train.mjs
  *   node training/models/driver-train.mjs learn     trains every way, about a minute
- *   node training/models/driver-train.mjs exam      tests them, and writes the best to training/driver/driver.json
+ *   node training/models/driver-train.mjs exam      tests them, and writes the best to src/race/driver.json
  *
  * Two ways are compared, from three random starts each, all at the same time:
  *   fresh   starts knowing nothing
@@ -18,7 +18,7 @@ import rivals from '../../src/race/rival.json';
 import { allowed } from '../../src/race/RivalBrain';
 import { drivers as plans, randomFrom, trained, TRAILS, trailName } from '../rival/practice';
 import alone from './alone.json';
-import { createNodes, LAYERS, look, run, WEIGHTS } from './brain';
+import { createNodes, LAYERS, look, run, WEIGHTS } from '../../src/race/DriverBrain';
 import { createStudent, createTeacher, type Drive, drive, type Driven, type Entry, type Hands, race, type Raced, type Watch } from './track';
 
 const WAYS = ['fresh', 'tuned'] as const;
@@ -224,7 +224,7 @@ async function exam(): Promise<void> {
 
   const best = students.map((_, k) => k + 1).sort((a, b) => slips(a) - slips(b))[0];
   const weights = drivers[best]!.weights;
-  writeFileSync('training/driver/driver.json', JSON.stringify(weights) + '\n');
+  writeFileSync('src/race/driver.json', JSON.stringify(weights) + '\n');
   console.log(`kept ${drivers[best]!.way} ${drivers[best]!.run}. Against the game's autopilot, races with the same tactics, overtakes that came off, and overtakes held back:`);
   const seeds = (from: number, count: number) => Array.from({ length: count }, (_, n) => from + n);
   // The autopilot takes the same tests, deciding 20 times a second like the student. It should win half.

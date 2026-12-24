@@ -85,6 +85,11 @@ export class Autopilot {
     else this.setOff();
   }
 
+  /** Simply on its way to the landmark, nose first, with no turn or drift to do. */
+  get following(): boolean {
+    return this.mode === 'driving' && this.destination === 'landmark' && !this.backwards && !this.moves.length;
+  }
+
   private setOff(): void {
     this.mode = 'driving';
     this.moves = [];
